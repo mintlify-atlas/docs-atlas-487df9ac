@@ -1,0 +1,149 @@
+---
+title: "Configuring the Family Trip Command Center"
+description: "Reference for environment variables, localStorage storage keys, and publishConfig.js flags that control map access, data visibility, and app behavior."
+---
+
+Family Trip Command Center is configured through three layers: Vite environment variables loaded at build time, a `publishConfig.js` module that controls data visibility modes, and localStorage keys that persist runtime state in the browser.
+
+## Environment variables
+
+Environment variables are loaded by Vite from a `.env` file in the project root. All variables must be prefixed with `VITE_` to be accessible in client-side code. Copy `.env.example` to create your file:
+
+```bash
+cp .env.example .env
+```
+
+### `VITE_GOOGLE_MAPS_API_KEY`
+
+<ParamField path="env.VITE_GOOGLE_MAPS_API_KEY" type="string">
+  Your Google Maps JavaScript API key. Required for the Map view to render tiles, display convoy markers, and animate driving routes.
+
+  Without this key, the app loads and all non-map views function normally. The map tile layer will not initialize.
+
+  ```bash .env
+  VITE_GOOGLE_MAPS_API_KEY=your_browser_maps_key_here
+  ```
+</ParamField>
+
+<Warning>
+  Use a browser-restricted key scoped to your development domain (e.g., `http://127.0.0.1:5173`). If you deploy publicly, restrict to your production domain in the Google Cloud Console. All map usage is billed to your Google Cloud project.
+</Warning>
+
+### `VITE_GOOGLE_MAP_ID`
+
+<ParamField path="env.VITE_GOOGLE_MAP_ID" type="string">
+  Optional Google Map ID for applying a custom styled map. Map IDs are created in the Google Cloud Console under the Maps JavaScript API section.
+
+  When set, the dashboard passes this ID to the map loader to use your custom dark-mode or styled map tile set in place of the default.
+
+  ```bash .env
+  VITE_GOOGLE_MAP_ID=your_google_map_id_here
+  ```
+</ParamField>
+
+See [Google Maps configuration](/customization/google-maps) for instructions on creating a Map ID and recommended style settings for the dark dashboard aesthetic.
+
+### `VITE_DISABLE_LEGACY_GOOGLE_ROUTING`
+
+<ParamField path="env.VITE_DISABLE_LEGACY_GOOGLE_ROUTING" type="string">
+  Set to `'true'` to skip deprecated Google Maps routing calls during development. This suppresses console warnings from legacy Directions API usage while newer routing APIs are being integrated.
+
+  ```bash .env
+  VITE_DISABLE_LEGACY_GOOGLE_ROUTING=true
+  ```
+
+  This flag is read in `src/App.jsx`:
+
+  ```javascript src/App.jsx
+  const SKIP_DEPRECATED_GOOGLE_ROUTING_IN_DEV =
+    import.meta.env.VITE_DISABLE_LEGACY_GOOGLE_ROUTING === 'true'
+  ```
+
+  Leave this unset (or set to any value other than `'true'`) in production.
+</ParamField>
+
+### Summary table
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `VITE_GOOGLE_MAPS_API_KEY` | No | — | Enables the live Google Maps tile layer and route rendering. |
+| `VITE_GOOGLE_MAP_ID` | No | — | Applies a custom styled map from Google Cloud Console. |
+| `VITE_DISABLE_LEGACY_GOOGLE_ROUTING` | No | — | Skips deprecated routing calls in dev to suppress console warnings. |
+
+## Publish configuration
+
+`src/publishConfig.js` exports a configuration object and two helper functions that control whether the app runs in public mode and whether it attempts to fetch live external data.
+
+```javascript src/publishConfig.js
+export const PUBLISH_CONFIG = {
+  visibilityMode: 'public',
+  liveExternalData: true,
+}
+
+export function isPublicMode() {
+  return PUBLISH_CONFIG.visibilityMode === 'public'
+}
+
+export function isLiveExternalDataEnabled() {
+  return PUBLISH_CONFIG.liveExternalData !== false
+}
+```
+
+### `visibilityMode`
+
+Controls whether the app treats itself as a public deployment. When set to `'public'`, the app uses sanitized demo data — placeholder family names, a generalized basecamp address, and no private access details.
+
+Set to a different value (e.g., `'private'`) to signal that private trip notes and real location details are present.
+
+### `liveExternalData`
+
+When `true`, `isLiveExternalDataEnabled()` returns `true`, and the app may make live external requests (e.g., weather data fetches). Set to `false` to disable all external data fetching — useful for offline use or when running without network access.
+
+<Tip>
+  If you fork this project for your own trip, set `liveExternalData: false` while building out your custom data to avoid unnecessary external requests during development.
+</Tip>
+
+## LocalStorage keys
+
+The dashboard persists all runtime state in the browser's localStorage. No data is sent to a server. Clearing localStorage (or using a private browser window) resets the app to its seeded defaults.
+
+Two storage keys are defined in `src/tripModel.js`:
+
+### `TRIP_DOCUMENT_STORAGE_KEY`
+
+```javascript
+'trip-command-center/v4-public'
+```
+
+Stores the full trip document — families, routes, itinerary items, meals, activities, expenses, and tasks. On first load, the app seeds this key from the default trip data in `src/tripModel.js`. Subsequent loads read from this key, preserving any edits you've made through the UI.
+
+### `VIEWER_PROFILE_STORAGE_KEY`
+
+```javascript
+'trip-command-center/viewer/v4-public'
+```
+
+Stores the currently selected family profile (e.g., `north-star`, `silver-peak`, or `desert-bloom`). This key is set when you choose a family in the profile selection modal on first load. It controls which family's data is emphasized in task lists, arrival windows, and readiness views.
+
+<AccordionGroup>
+  <Accordion title="Reset to demo data">
+    To reset the trip document to its seeded defaults, open your browser's developer tools, navigate to **Application > Local Storage**, and delete the `trip-command-center/v4-public` entry. Reload the page to re-seed from `src/tripModel.js`.
+  </Accordion>
+  <Accordion title="Reset your viewer profile">
+    To re-trigger the family profile selection modal, delete the `trip-command-center/viewer/v4-public` entry from localStorage and reload. The modal will appear again on next load.
+  </Accordion>
+  <Accordion title="Why the v4 version suffix?">
+    The `v4-public` suffix in the storage keys prevents stale data from older versions of the app from being loaded after a schema change. If you modify the trip document structure significantly, increment the version suffix in both keys and clear the old entries.
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Google Maps setup" icon="map" href="/customization/google-maps">
+    Create a Maps API key, configure a Map ID, and set billing restrictions.
+  </Card>
+  <Card title="Customize your trip model" icon="pen-to-square" href="/customization/trip-model">
+    Replace the demo families, routes, and itinerary with your own trip data.
+  </Card>
+</CardGroup>

@@ -1,0 +1,166 @@
+---
+title: "Google Maps integration: API key and dark map styles"
+description: "Set up a Google Maps API key, configure the custom dark map style, understand route computation, and handle graceful degradation when no key is present."
+---
+
+The Family Trip Command Center embeds an interactive Google Map with animated convoy route playback. The map uses a custom dark style that matches the Palantir dashboard aesthetic. All map functionality is optional — the dashboard runs fully without an API key, but the map view will not initialize.
+
+## Getting a Maps API key
+
+<Steps>
+  <Step title="Open Google Cloud Console">
+    Go to the [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
+  </Step>
+  <Step title="Enable the Maps JavaScript API">
+    Navigate to **APIs & Services → Library**, search for **Maps JavaScript API**, and click **Enable**.
+
+    If you plan to compute driving routes, also enable the **Directions API** in the same library.
+  </Step>
+  <Step title="Create an API key">
+    Go to **APIs & Services → Credentials** and click **Create Credentials → API key**.
+
+    For production, immediately restrict the key:
+    - Under **Application restrictions**, choose **HTTP referrers (websites)**.
+    - Add your deployment domain (e.g., `https://yourapp.vercel.app/*`).
+
+    Browser-restricted keys prevent unauthorized usage from other domains.
+  </Step>
+  <Step title="Add the key to your .env file">
+    Copy `.env.example` to `.env` and set your key:
+
+    ```bash .env
+    VITE_GOOGLE_MAPS_API_KEY=your_browser_maps_key_here
+    ```
+
+    The app reads this value via `import.meta.env.VITE_GOOGLE_MAPS_API_KEY` in `src/CommandMap.jsx`.
+  </Step>
+</Steps>
+
+<Warning>
+  Never commit your `.env` file to version control. The `.gitignore` in this project excludes it by default.
+</Warning>
+
+## Optional: custom Map ID
+
+`VITE_GOOGLE_MAP_ID` enables a Cloud-hosted map style defined in Google Cloud's **Map Styling** tool. When set, Google applies your cloud style server-side instead of the inline `DARK_MAP_STYLES` array.
+
+```bash .env
+# Optional custom styled map
+# VITE_GOOGLE_MAP_ID=your_google_map_id_here
+```
+
+To create a Map ID, go to **Google Cloud Console → Google Maps Platform → Map Styles**, create a style, publish it, and copy the Map ID.
+
+<Note>
+  Without a Map ID, the app falls back to `DARK_MAP_STYLES` — the inline style array defined in `src/CommandMap.jsx`. Both approaches produce an equivalent dark aesthetic.
+</Note>
+
+## The dark map style
+
+When no Map ID is configured, the app applies `DARK_MAP_STYLES` directly to the map instance. This array is defined at the top of `src/CommandMap.jsx`:
+
+```js src/CommandMap.jsx
+const DARK_MAP_STYLES = [
+  { elementType: 'geometry',             stylers: [{ color: '#0b0f14' }] },
+  { elementType: 'labels.text.stroke',   stylers: [{ color: '#0b0f14' }] },
+  { elementType: 'labels.text.fill',     stylers: [{ color: '#8b949e' }] },
+  { featureType: 'administrative',       elementType: 'geometry.stroke', stylers: [{ color: '#30363d' }] },
+  { featureType: 'poi',                  elementType: 'geometry',        stylers: [{ color: '#11161d' }] },
+  { featureType: 'poi.park',             elementType: 'geometry',        stylers: [{ color: '#0f1712' }] },
+  { featureType: 'poi.park',             elementType: 'labels.text.fill', stylers: [{ color: '#3fb950' }] },
+  { featureType: 'road',                 elementType: 'geometry',        stylers: [{ color: '#1f2a34' }] },
+  { featureType: 'road',                 elementType: 'geometry.stroke', stylers: [{ color: '#161b22' }] },
+  { featureType: 'road.highway',         elementType: 'geometry',        stylers: [{ color: '#24313d' }] },
+  { featureType: 'road.highway',         elementType: 'geometry.stroke', stylers: [{ color: '#58a6ff' }] },
+  { featureType: 'transit',              elementType: 'geometry',        stylers: [{ color: '#1b2028' }] },
+  { featureType: 'water',                elementType: 'geometry',        stylers: [{ color: '#08111d' }] },
+  { featureType: 'water',                elementType: 'labels.text.fill', stylers: [{ color: '#58a6ff' }] },
+]
+```
+
+Each style rule maps to the dashboard's color palette:
+
+| Map element | Color | Dashboard token |
+|---|---|---|
+| Base geometry | `#0b0f14` | Near-black, close to `--color-background` |
+| Label text fill | `#8b949e` | `--color-muted` |
+| Administrative borders | `#30363d` | `--color-border` |
+| Roads | `#1f2a34` | Slightly lighter than surface |
+| Highway stroke | `#58a6ff` | `--color-info` |
+| Parks | `#0f1712` | Dark green tint |
+| Park labels | `#3fb950` | `--color-success` |
+| Water | `#08111d` | Near-black blue tint |
+| Water labels | `#58a6ff` | `--color-info` |
+
+The result is a map that reads as a data layer — highways glow blue like circuit traces, water is almost invisible, and parks register as a faint green — without drawing visual attention away from the convoy overlays.
+
+## API loading
+
+The app uses `@googlemaps/js-api-loader` (v2.0.2) to load the Maps JavaScript API dynamically. The loader is configured in `src/CommandMap.jsx`:
+
+```js src/CommandMap.jsx
+import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
+
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+const GOOGLE_MAP_ID       = import.meta.env.VITE_GOOGLE_MAP_ID
+
+// Called during map initialization:
+setOptions({ apiKey: GOOGLE_MAPS_API_KEY })
+const { Map } = await importLibrary('maps')
+```
+
+`importLibrary` is the modern replacement for the legacy `google.maps.load()` pattern and enables lazy loading of individual API libraries.
+
+## Route computation
+
+The app uses the Google Directions API to compute actual driving paths between each family's departure city and basecamp. Computed route geometry is stored in the trip document's `route.path` field so it only needs to be fetched once.
+
+During timeline playback, convoy markers animate along the cached path using Framer Motion and the stored coordinate array — no live API calls happen during animation.
+
+<Tip>
+  If you change a family's departure point in `src/tripData.js`, clear the cached route from localStorage to force a fresh Directions API fetch. The key is `trip-command-center/v4-public`.
+</Tip>
+
+## Skipping deprecated routing in development
+
+During development, the app can skip a deprecated Directions API call pattern that triggers a Google deprecation warning. Set this environment variable to suppress it:
+
+```bash .env
+VITE_DISABLE_LEGACY_GOOGLE_ROUTING=true
+```
+
+This maps to the constant `SKIP_DEPRECATED_GOOGLE_ROUTING_IN_DEV` in `src/CommandMap.jsx`:
+
+```js src/CommandMap.jsx
+const SKIP_DEPRECATED_GOOGLE_ROUTING_IN_DEV =
+  import.meta.env.VITE_DISABLE_LEGACY_GOOGLE_ROUTING === 'true'
+```
+
+Set this to `'true'` in development. Do not set it in production — route data will not be computed if it is missing from the cache.
+
+## Graceful degradation
+
+Without a `VITE_GOOGLE_MAPS_API_KEY`, the map view will not initialize, but the rest of the dashboard renders normally:
+
+- Itinerary, Families, Meals, Activities, and Expenses views are fully functional
+- Timeline scrubbing works
+- All status panels, briefings, and checklists operate without a map key
+
+The map component handles missing API keys gracefully — it renders a blank surface with no errors thrown to the console that affect other views.
+
+## Billing
+
+Google Maps usage is billed to your Google Cloud project once you deploy with a live API key. Standard pricing applies for map loads and Directions API calls.
+
+To control costs:
+- Set HTTP referrer restrictions on your API key so only your domain can use it
+- Route computation happens once per family origin and is cached in localStorage — you are not billed repeatedly for the same route
+- Development usage against `http://127.0.0.1:5173` is minimal
+
+<Info>
+  Google Maps Platform offers a monthly free tier ($200 credit). For a personal trip dashboard with a small number of users, you are unlikely to exceed it.
+</Info>
+
+---
+
+**Related pages:** [Environment variables](/customization/environment) · [Design system](/customization/design-system) · [Map view](/views/map) · [Quickstart](/quickstart)

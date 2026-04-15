@@ -1,0 +1,135 @@
+---
+title: "Families view — per-family readiness and task tracking"
+description: "Displays all three trip families with origin, readiness percentage, and task checklists. Click a family to inspect its route, stops, and linked plan items."
+---
+
+The Families view gives every participant a clear picture of where each family stands before departure day. It surfaces readiness scores, task checklists, ETA windows, and responsibility assignments in a single scannable list. Because the dashboard is personalized to the "active family" set in the top bar, this view doubles as a way for each family to see exactly what they own versus what the other families are handling.
+
+## Family roster
+
+Three families are registered in the demo plan:
+
+<CardGroup cols={3}>
+  <Card title="Parkers" icon="star">
+    **Origin:** Los Angeles  
+    **ETA:** Thu 4:00 PM  
+    **Drive time:** 5.5 hrs  
+    **Headcount:** 2 adults, 1 kid  
+    **Vehicle:** SUV  
+    **Responsibility:** Firewood + snacks  
+    **Readiness:** 82%
+  </Card>
+  <Card title="Jiangs" icon="star">
+    **Origin:** San Francisco  
+    **ETA:** Thu 4:00 PM  
+    **Drive time:** 3.5 hrs  
+    **Headcount:** 2 adults, 1 kid  
+    **Vehicle:** SUV  
+    **Responsibility:** Coolers + breakfast fruit  
+    **Readiness:** 88%
+  </Card>
+  <Card title="Riveras" icon="star">
+    **Origin:** Reno  
+    **ETA:** Fri 1:00 PM  
+    **Drive time:** 5 hrs  
+    **Headcount:** 2 adults, 1 kid  
+    **Vehicle:** SUV  
+    **Responsibility:** Grill kit + Saturday lunch  
+    **Readiness:** 71%
+  </Card>
+</CardGroup>
+
+## Status badges
+
+Each family card shows a status badge that reflects its current operational state.
+
+| Status | Style | Meaning |
+|---|---|---|
+| **Transit** | Blue | Family is in active drive mode (Thu arrival families) |
+| **Friday Arrival** | Amber | Family arrives on Friday — delayed branch of the plan |
+
+The Riveras hold **Friday Arrival** status because their route is the Friday-branch drive from Reno, not the Thursday convoy. This distinction is reflected in the [Itinerary view](/views/itinerary) where their drive block (`desert-bloom-drive`) sits on Friday rather than Thursday.
+
+## Readiness percentage
+
+The readiness figure is derived from the family's task checklist — the percentage of tasks that are marked done. A family at 71% readiness has open loops that should be closed before departure.
+
+<Tabs>
+  <Tab title="Parkers (82%)">
+    | Task | Status |
+    |---|---|
+    | Car packed night before | Done |
+    | Kid activity bag loaded | Done |
+    | Road snacks secured | Open |
+    | Pickup firewood on arrival | Open |
+  </Tab>
+  <Tab title="Jiangs (88%)">
+    | Task | Status |
+    |---|---|
+    | Lake towels and floaties | Done |
+    | Breakfast fruit packed | Done |
+    | Backup shoes for kid | Open |
+    | Portable charger packed | Done |
+  </Tab>
+  <Tab title="Riveras (71%)">
+    | Task | Status |
+    |---|---|
+    | Friday arrival window confirmed | Done |
+    | Grill kit packed | Open |
+    | Yosemite daypacks staged | Open |
+    | Park entry docs confirmed | Done |
+  </Tab>
+</Tabs>
+
+You can toggle tasks directly from the Inspector Rail. Each checkbox update is persisted to localStorage under the `trip-command-center/v4-public` key and recalculates the readiness score instantly.
+
+## Family profile selector
+
+The top bar of the dashboard shows a **Working as** selector that lets you choose your family. This personalizes the planner in two ways:
+
+1. New expenses you add are attributed to your family
+2. Edits to tasks and notes are stamped with your family ID and a timestamp
+
+Switching families does not change plan data — it only changes authorship attribution for future edits. The selector is stored in localStorage under `trip-command-center/viewer/v4-public`.
+
+<Info>
+  When no active family is set, an onboarding modal prompts you to choose before the dashboard is usable. This ensures all edits are attributed correctly from the start.
+</Info>
+
+## Inspector Rail — family detail
+
+Clicking a family row selects it and opens its full detail in the **Inspector Rail** on the right side of the screen.
+
+The Inspector Rail for a family record shows:
+
+<AccordionGroup>
+  <Accordion title="Route summary">
+    A plain-language description of the family's drive plan. For the Parkers: "Plan lunch in Kettleman City and a final light break in Oakdale before the last mountain leg into Pine Mountain Lake."
+  </Accordion>
+  <Accordion title="Planned stops">
+    Location cards for any intermediate stops. The Parkers have two: Bravo Farms in Kettleman City (lunch stop) and Oakdale Cheese & Specialties (shared reset stop with the Jiangs). Each stop shows its address and a summary.
+  </Accordion>
+  <Accordion title="Linked itinerary items">
+    The family's drive timeline block(s) and any meals or activities they are directly linked to. For the Jiangs, this includes the `silver-peak-drive` itinerary item and the Thursday dinner (`thu-dinner`).
+  </Accordion>
+  <Accordion title="Tasks">
+    The family's full checklist with toggleable checkboxes. Each task shows which day it applies to.
+  </Accordion>
+</AccordionGroup>
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Itinerary view" icon="layout-grid" href="/views/itinerary">
+    Each family's drive segment appears as a color-coded block in the Transit row.
+  </Card>
+  <Card title="Expenses view" icon="receipt" href="/views/expenses">
+    Expenses are split across families — this view shows the per-family burden.
+  </Card>
+  <Card title="Families customization" icon="users" href="/customization/families">
+    How to add, rename, or reassign families in `tripModel.js`.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    The full family data shape and how `COLLECTION_BY_TYPE` maps families to views.
+  </Card>
+</CardGroup>

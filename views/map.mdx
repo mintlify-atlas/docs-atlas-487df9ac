@@ -1,0 +1,170 @@
+---
+title: "Map view — animated convoy routes on a dark Google Map"
+description: "A full-screen dark-styled Google Map that animates family convoy routes in sync with the timeline cursor, with weather overlay and layer controls."
+---
+
+The Map view renders a full-screen interactive map that ties directly into the same timeline cursor driving the [Itinerary view](/views/itinerary). As you scrub through the trip plan or let route playback run, each family's convoy polyline animates along its path. The map is designed to read as a tactical operations display — dark background, semantic route colors, and minimal UI chrome.
+
+## Dark map style
+
+The map uses a custom `DARK_MAP_STYLES` configuration applied via the Google Maps Styled Maps API. The palette matches the dashboard's design system exactly:
+
+| Map element | Color | Effect |
+|---|---|---|
+| Base geometry | `#0b0f14` | Near-black background, reduces visual noise |
+| Highway strokes | `#58a6ff` | Info blue — major routes stand out clearly |
+| Park geometry | `#0f1712` | Dark green tint for park areas |
+| Park labels | `#3fb950` | Success green — parks are readable at a glance |
+| Water | `#08111d` | Deep navy separates water from land |
+| Road labels | `#8b949e` | Muted — labels don't compete with route overlays |
+| Administrative borders | `#30363d` | Subtle dividers, consistent with sidebar borders |
+
+<Note>
+  The dark style requires a valid `VITE_GOOGLE_MAPS_API_KEY`. Without it, the map degrades gracefully to a placeholder panel — the rest of the dashboard continues working normally. See [Google Maps configuration](/customization/google-maps) for setup instructions.
+</Note>
+
+## Map markers
+
+Five key locations are pinned on the map at all times:
+
+<CardGroup cols={2}>
+  <Card title="Parkers" icon="map-pin">
+    Los Angeles origin pin in warning amber (`#D29922`). Active on Thursday.
+  </Card>
+  <Card title="Jiangs" icon="map-pin">
+    San Francisco origin pin in critical red (`#F85149`). Active on Thursday.
+  </Card>
+  <Card title="Riveras" icon="map-pin">
+    Reno origin pin in violet (`#A371F7`). Active on Friday (delayed arrival).
+  </Card>
+  <Card title="Basecamp" icon="home">
+    Pine Mountain Lake basecamp in success green (`#3FB950`). Active all days.
+  </Card>
+  <Card title="Yosemite" icon="mountain">
+    Big Oak Flat Entrance in muted gray (`#8B949E`). Active on Saturday.
+  </Card>
+</CardGroup>
+
+Clicking a marker selects its linked entity and opens its detail in the Inspector Rail.
+
+## Convoy routes
+
+Each family has one or more route polylines drawn from origin through waypoints to destination. Routes are color-coded by family using the same `TONE_COLORS` palette as the timeline.
+
+```js
+// From tripData.js — MAP_ROUTES example
+{
+  id: 'route-la-north-star',
+  familyId: 'north-star',
+  focusDay: 'thursday',
+  tone: 'warning',  // amber — Parkers
+  path: [
+    { lat: 34.0522, lng: -118.2437 }, // Los Angeles
+    { lat: 35.298,  lng: -119.148  }, // Kettleman City area
+    { lat: 37.8586, lng: -120.2142 }, // Pine Mountain Lake
+  ],
+}
+```
+
+The Riveras' route (`route-sf-desert-bloom`) is rendered as a dashed polyline because their arrival is Friday rather than Thursday — the `dashed: true` property on the `MAP_ROUTES` entry controls this.
+
+On Saturday, a shared route (`route-yosemite-day`) runs from basecamp through a waypoint near Big Oak Flat to the Yosemite entrance, representing the convoy that all three families join for the park day.
+
+## Animated route playback
+
+Routes animate along their polylines as the timeline cursor moves. The animation system uses an interpolated path that smooths segments into a curve so the dot moves realistically rather than snapping between waypoints.
+
+### Playback controls
+
+The timeline play/pause controls appear at the bottom of the Itinerary view and drive the map simultaneously. Playback speed options are available in four steps:
+
+| Speed | Multiplier | Use case |
+|---|---|---|
+| 1× | Normal | Real-time review |
+| 2× | Double | Quick scan of a single day |
+| 3× | Triple | Cross-day overview |
+| 4× | Quadruple | Full-trip flythrough |
+
+<Steps>
+  <Step title="Press Play">
+    Click the play button at the bottom of the Itinerary view. The timeline cursor begins advancing and the map animates routes in the active time window.
+  </Step>
+  <Step title="Adjust speed">
+    Click 2×, 3×, or 4× to fast-forward. The cursor label updates in real time.
+  </Step>
+  <Step title="Pause or restart">
+    Press Pause to freeze the cursor at any point. Press the restart button to rewind to the suggested playback start for the current day.
+  </Step>
+</Steps>
+
+### Timeline cursor and active routes
+
+The cursor determines which routes are considered "active" at any moment. A route becomes active when the cursor enters its simulation window (`simulationStartSlot` to `simulationEndSlot` derived from the linked itinerary item). Inactive routes remain drawn on the map in a dimmed state so the full plan is always visible.
+
+```js
+// From tripModel.js — simulation window calculation
+function getRouteSimulationWindow(doc, route) {
+  // links to the itineraryItem's startSlot + effective span
+  return { start: linkedItem.startSlot, end: linkedItem.startSlot + span }
+}
+```
+
+## Weather overlay
+
+A weather panel is displayed on the map surface showing the forecast for each trip day. The panel uses the same icon set as the top bar:
+
+| Day | Forecast | Temperature | Caution |
+|---|---|---|---|
+| Thu 4/09 | Sunny | 72 F | Low |
+| Fri 4/10 | Partly Cloudy | 68 F | Low |
+| Sat 4/11 | Showers | 62 F | Medium |
+| Sun 4/12 | Sunny | 75 F | Low |
+
+Saturday's "Showers" forecast is the key driver behind the Yosemite Day's "Watch" status in the [Activities view](/views/activities).
+
+## Map controls
+
+<AccordionGroup>
+  <Accordion title="Zoom">
+    Standard Google Maps zoom controls. The map initializes centered on the Central California corridor that covers all three family origins and the basecamp.
+  </Accordion>
+  <Accordion title="Layer toggle">
+    A layer control panel lets you show or hide specific route groups (e.g. show only Thursday routes, or only the Saturday Yosemite convoy). This is useful when reviewing a single day without visual clutter from all four days of routes.
+  </Accordion>
+  <Accordion title="Expand / collapse weather panel">
+    The weather overlay panel has a chevron toggle that collapses it to a single-day strip when screen space is limited.
+  </Accordion>
+</AccordionGroup>
+
+## API key and graceful degradation
+
+The map view reads `VITE_GOOGLE_MAPS_API_KEY` and optionally `VITE_GOOGLE_MAP_ID` from the Vite environment. If neither is present the component renders a styled placeholder that preserves layout without breaking any other view.
+
+```bash
+# .env.local
+VITE_GOOGLE_MAPS_API_KEY=your_key_here
+VITE_GOOGLE_MAP_ID=your_map_id_here   # optional — enables cloud-based map styles
+```
+
+<Warning>
+  The Google Maps API key must have the Maps JavaScript API enabled. If you use `VITE_GOOGLE_MAP_ID`, the map ID must be associated with the same project. Without a valid key, route animation and weather overlay will not render.
+</Warning>
+
+For full setup instructions, see [Google Maps configuration](/customization/google-maps).
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Itinerary view" icon="layout-grid" href="/views/itinerary">
+    The timeline cursor that drives route animation lives here.
+  </Card>
+  <Card title="Families view" icon="users" href="/views/families">
+    Family origin pins on the map link to family records.
+  </Card>
+  <Card title="Google Maps configuration" icon="key" href="/customization/google-maps">
+    How to set up your API key and map ID.
+  </Card>
+  <Card title="Routes customization" icon="route" href="/customization/routes">
+    How to define custom route paths and simulation windows.
+  </Card>
+</CardGroup>

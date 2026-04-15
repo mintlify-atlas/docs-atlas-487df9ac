@@ -1,0 +1,134 @@
+---
+title: "Expenses view — trip cost tracking and family splits"
+description: "Tracks shared trip expenses with payer, amount, split mode, and settlement status. Per-family burden summary shows each family's total owed at a glance."
+---
+
+The Expenses view handles the financial coordination layer of the trip without turning it into a spreadsheet argument. Rather than forcing exact accounting, it provides shared visibility into who paid what, how costs are split, and who owes whom at the end of the weekend. The philosophy is: "Shared visibility matters more than perfect accounting."
+
+## Expense roster
+
+The demo plan includes four expenses covering the main shared costs:
+
+| Expense | Payer | Amount | Split mode | Settled |
+|---|---|---|---|---|
+| Basecamp booking | Parkers | $1,280 | Equal split | No |
+| Groceries | Jiangs | $210 | Equal split | No |
+| Gas + driving | Each family | — | Individual | Yes |
+| Activity / gate / parking extras | Unassigned | $60 | Shared | No |
+
+```js
+// From tripModel.js — expense example
+{
+  id: 'airbnb',
+  type: 'expense',
+  title: 'Basecamp booking',
+  payer: 'Parkers',
+  amount: 1280,
+  split: 'Equal split',
+  allocationMode: 'equal',
+  allocations: {},
+  settled: false,
+  linkedEntityKeys: [makeEntityKey('stayItem', 'stay-basecamp')],
+  note: 'Largest shared cost; keep visibility high and drama low.',
+}
+```
+
+## Split modes
+
+Three allocation modes control how an expense is divided among families:
+
+<CardGroup cols={3}>
+  <Card title="Equal" icon="divide">
+    The total amount is divided evenly across all families. Any remainder cent is allocated to the first family. Used for the Basecamp booking ($1,280 ÷ 3 = $426.67 each) and groceries ($210 ÷ 3 = $70 each).
+  </Card>
+  <Card title="Manual" icon="sliders">
+    Each family's share is set explicitly in the `allocations` field as a per-family amount. Useful when one family is contributing more gear or fewer people and the equal split is not fair.
+  </Card>
+  <Card title="Individual" icon="user">
+    Each family pays their own. The expense is tracked for visibility but contributes zero to the shared burden summary. Gas and driving is individual — the Parkers, Jiangs, and Riveras each handle their own fuel.
+  </Card>
+</CardGroup>
+
+## Per-family burden summary
+
+At the bottom of the Expenses view (and in the Inspector Rail when an expense is selected), a **burden summary** shows the total amount owed by each family across all non-individual expenses.
+
+For the demo plan, the calculation across the two equal-split expenses ($1,280 + $60 = $1,340 shared, plus $210 groceries) breaks down as:
+
+- Parkers fronted $1,280 (basecamp) → others owe them their share
+- Jiangs fronted $210 (groceries) → others owe them their share
+- All three owe an equal share of the $60 parking/extras
+
+<Info>
+  The burden summary intentionally excludes individual expenses like gas. The goal is to surface the amounts that require a Venmo or cash settlement, not to create a per-mile fuel accounting system.
+</Info>
+
+## Settlement status
+
+Each expense has a `settled` boolean. When marked settled, the expense badge shows **Settled** in green. Unsettled expenses show an implicit open status.
+
+Settling an expense is a manual action — the dashboard does not integrate with any payment service. The intent is to mark an expense settled after the out-of-app payment has happened, so the list stays clean as the weekend progresses.
+
+## Inspector Rail — expense detail
+
+Clicking any expense row opens the **Inspector Rail** with the full allocation breakdown.
+
+The Inspector Rail for an expense shows:
+
+<AccordionGroup>
+  <Accordion title="Allocation breakdown">
+    A per-family row showing exactly how much each family owes or is owed for that expense. For the Basecamp booking, this shows Parkers fronted $1,280 and each of the three families owes $426.67.
+  </Accordion>
+  <Accordion title="Split mode">
+    The allocation mode label (Equal split / Manual allocation / Individual) so it's clear at a glance how the math was done.
+  </Accordion>
+  <Accordion title="Linked entities">
+    What this expense is connected to in the plan. The Basecamp booking links to the `stay-basecamp` stay item. Groceries link to the Friday lunch and Saturday dinner meals.
+  </Accordion>
+  <Accordion title="Planner note">
+    The free-form note attached to the expense. Basecamp booking: "Largest shared cost; keep visibility high and drama low."
+  </Accordion>
+</AccordionGroup>
+
+## Adding an expense
+
+To add a new expense, use the add button in the Expenses view. The expense will be stamped with the current active family as the payer and a creation timestamp.
+
+Or add directly in `tripModel.js` inside `buildExpenses()`:
+
+```js
+{
+  id: 'new-expense',
+  type: 'expense',
+  title: 'Entry fees',
+  payer: 'Riveras',
+  amount: 45,
+  split: 'Equal split',
+  allocationMode: 'equal',  // 'equal' | 'manual' | 'individual'
+  allocations: {},           // only used when allocationMode is 'manual'
+  settled: false,
+  linkedEntityKeys: [makeEntityKey('activity', 'sat-yosemite')],
+  note: 'Park entry or timed-entry permit fees.',
+}
+```
+
+<Tip>
+  Use `allocationMode: 'individual'` for any expense where families are paying their own way. This keeps it visible in the list as a reminder without inflating any family's shared burden total.
+</Tip>
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Families view" icon="users" href="/views/families">
+    The family roster is the source of the allocation denominator — all active families participate in equal splits.
+  </Card>
+  <Card title="Stay view" icon="home" href="/views/stay">
+    The Basecamp booking expense links to the stay-basecamp item.
+  </Card>
+  <Card title="Meals view" icon="utensils" href="/views/meals">
+    The Groceries expense links to cook-in meal windows.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    The expense data shape, `allocationMode` values, and `ENTITY_PAGE` mapping.
+  </Card>
+</CardGroup>

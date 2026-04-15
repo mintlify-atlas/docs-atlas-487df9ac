@@ -1,0 +1,249 @@
+---
+title: 'Trip Data Model: Collections, Keys & Storage'
+description: 'How the Family Trip Command Center structures its trip document — collections, entity keys, helper functions, localStorage keys, and seed data anatomy.'
+---
+
+The trip document is a single JavaScript object that holds every entity in the dashboard — families, routes, meals, tasks, and more. It lives in the browser's `localStorage` and is rebuilt from seed data on first load. Understanding its shape is the foundation for any data customization.
+
+## Document structure
+
+`createInitialTripDocument()` in `src/tripModel.js` assembles the full document. The top-level object contains UI state plus nine typed collections:
+
+```js src/tripModel.js
+export function createInitialTripDocument() {
+  return {
+    selectedPage: 'itinerary',
+    selection: { type: 'activity', id: 'thu-transit' },
+    pageNotes: { /* per-page editor notes */ },
+    ui: { /* timeline cursor, map filters, search */ },
+    families:       buildFamilies(),
+    locations:      buildLocations(),
+    routes:         synchronizeRoutePaths(buildRoutes(), buildLocations()),
+    itineraryItems: buildItineraryItems(),
+    meals:          buildMeals(),
+    activities:     buildActivities(),
+    stayItems:      buildStayItems(),
+    expenses:       buildExpenses(),
+    tasks:          buildTasks(),
+  }
+}
+```
+
+<Note>
+All nine collections are arrays of typed entity objects. Each entity carries a `type` field that matches its collection key in `COLLECTION_BY_TYPE`.
+</Note>
+
+## COLLECTION\_BY\_TYPE mapping
+
+The `COLLECTION_BY_TYPE` object is the canonical type → collection-name map used throughout the codebase for generic lookups:
+
+```js src/tripModel.js
+export const COLLECTION_BY_TYPE = {
+  family:        'families',
+  location:      'locations',
+  route:         'routes',
+  itineraryItem: 'itineraryItems',
+  meal:          'meals',
+  activity:      'activities',
+  stayItem:      'stayItems',
+  expense:       'expenses',
+  task:          'tasks',
+}
+```
+
+Every helper function that accepts a `type` string resolves the target collection through this map.
+
+## Entity keys
+
+Entities across collections are linked by **entity key strings** — a lightweight cross-reference format.
+
+```js src/tripModel.js
+// Create a key
+makeEntityKey('family', 'north-star')   // => "family:north-star"
+makeEntityKey('meal', 'thu-dinner')     // => "meal:thu-dinner"
+
+// Parse a key back
+parseEntityKey('family:north-star')     // => { type: 'family', id: 'north-star' }
+```
+
+Most entities carry a `linkedEntityKeys` array. The detail panel reads these to display related entities — for example, a family's linked itinerary items and meals.
+
+<Tip>
+When you add a new entity, populate its `linkedEntityKeys` array with the other entities it relates to. The connections drive the sidebar detail view and the map's context highlighting.
+</Tip>
+
+## Helper functions
+
+<AccordionGroup>
+  <Accordion title="getCollection(doc, type)">
+    Returns the array for a given type string, or an empty array if the type is unknown.
+
+    ```js
+    getCollection(doc, 'family')
+    // => doc.families  (the families array)
+
+    getCollection(doc, 'meal')
+    // => doc.meals
+    ```
+  </Accordion>
+
+  <Accordion title="getEntityById(doc, type, id)">
+    Fetches a single entity by type and ID. Returns `null` if not found.
+
+    ```js
+    getEntityById(doc, 'family', 'north-star')
+    // => { id: 'north-star', type: 'family', title: 'Parkers', ... }
+    ```
+  </Accordion>
+
+  <Accordion title="getEntityBySelection(doc, selection)">
+    Fetches an entity from a `{ type, id }` selection object — the same shape stored in `doc.selection`.
+
+    ```js
+    getEntityBySelection(doc, { type: 'activity', id: 'thu-transit' })
+    // => the 'thu-transit' activity entity
+    ```
+  </Accordion>
+
+  <Accordion title="getEntityTitle(entity)">
+    Returns the best human-readable label for any entity, checking fields in order:
+
+    `entity.title → entity.name → entity.label → entity.meal → entity.id`
+
+    ```js
+    getEntityTitle({ type: 'meal', meal: 'Two Guys Pizza Pies', id: 'thu-dinner' })
+    // => "Two Guys Pizza Pies"
+    ```
+  </Accordion>
+
+  <Accordion title="isEntityOnPage(entity, pageId)">
+    Returns `true` if an entity should appear on a given dashboard page. Location entities appear on multiple pages; all other types map through `ENTITY_PAGE`.
+
+    ```js
+    isEntityOnPage({ type: 'meal', id: 'thu-dinner' }, 'meals')   // => true
+    isEntityOnPage({ type: 'route', id: 'route-la-north-star' }, 'itinerary') // => true
+    ```
+  </Accordion>
+
+  <Accordion title="getDayMeta(dayId)">
+    Looks up day metadata from the `DAYS` array in `src/tripData.js`.
+
+    ```js
+    getDayMeta('sat')
+    // => { id: 'sat', shortLabel: 'Sat 4/11', title: 'Yosemite Day', weather: 'Showers', ... }
+    ```
+  </Accordion>
+
+  <Accordion title="getSlotLabel(slotIndex)">
+    Converts a numeric slot index to a human-readable time label.
+
+    ```js
+    getSlotLabel(1.75)   // => "Thu 10:30 AM"
+    getSlotLabel(9.02)   // => "Sat 06:07 AM"
+    ```
+
+    See the [routes page](/customization/routes) for a full explanation of the slot system.
+  </Accordion>
+</AccordionGroup>
+
+## Storage keys
+
+The trip document and viewer profile are each stored under a versioned `localStorage` key:
+
+```js src/tripModel.js
+export const TRIP_DOCUMENT_STORAGE_KEY   = 'trip-command-center/v4-public'
+export const VIEWER_PROFILE_STORAGE_KEY  = 'trip-command-center/viewer/v4-public'
+```
+
+The `usePersistedTripState` hook in `src/usePersistedTripState.js` reads the document on mount and writes it back on every state change:
+
+```js src/usePersistedTripState.js
+export function usePersistedTripState(key, initialValue) {
+  const [state, setState] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(key)
+      if (raw == null) return initialValue
+      return JSON.parse(raw)
+    } catch {
+      return initialValue
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(state))
+    } catch { /* ignore in restricted environments */ }
+  }, [key, state])
+
+  return [state, setState]
+}
+```
+
+<Warning>
+If you make a structural change to the trip document — adding or removing top-level fields, renaming collection keys, or changing entity shapes — bump the version suffix in `TRIP_DOCUMENT_STORAGE_KEY` (e.g., `v4-public` → `v5-public`). Without a version bump, browsers with a cached v4 document will try to parse the old shape and may render stale or broken data.
+</Warning>
+
+## Seed data files
+
+The dashboard draws from two source files:
+
+<CardGroup cols={2}>
+  <Card title="src/tripData.js" icon="database">
+    Defines `TRIP_META`, `DAYS`, `TIME_SLOTS`, `NAV_ITEMS`, `MAP_POINTS`, and `MAP_ROUTES`. Edit this file to change trip metadata, day labels, weather, map waypoints, and static route paths.
+  </Card>
+  <Card title="src/tripModel.js" icon="sitemap">
+    Builds the full document using `buildFamilies()`, `buildLocations()`, `buildMeals()`, `buildRoutes()`, and so on. Edit these functions to change or add entities in any collection.
+  </Card>
+</CardGroup>
+
+### Key seed exports from tripData.js
+
+```js src/tripData.js
+export const TRIP_META = {
+  title: 'Pine Mountain Lake / Yosemite Weekend',
+  subtitle: 'Thu 4/09 to Sun 4/12',
+  commandName: 'Family Trip Command Center',
+  airbnb: { name: 'Pine Mountain Lake Basecamp', checkIn: 'Check-in after 4:00 PM', /* ... */ },
+}
+
+export const DAYS = [
+  { id: 'thu', shortLabel: 'Thu 4/09', title: 'Transit Day',        weather: 'Sunny',         temperature: '72 F', caution: 'Low'    },
+  { id: 'fri', shortLabel: 'Fri 4/10', title: 'Pine Mountain Lake', weather: 'Partly Cloudy', temperature: '68 F', caution: 'Low'    },
+  { id: 'sat', shortLabel: 'Sat 4/11', title: 'Yosemite Day',       weather: 'Showers',       temperature: '62 F', caution: 'Medium' },
+  { id: 'sun', shortLabel: 'Sun 4/12', title: 'Drive Home',         weather: 'Sunny',         temperature: '75 F', caution: 'Low'    },
+]
+
+// 4 slots per day. Each slot = 6 hours. Slot 0 = 00:00, 1 = 06:00, 2 = 12:00, 3 = 18:00.
+export const TIME_SLOTS = ['00', '06', '12', '18']
+```
+
+## How to replace trip data
+
+<Steps>
+  <Step title="Update trip metadata">
+    Edit `TRIP_META` in `src/tripData.js` to change the trip title, dates, and basecamp details.
+  </Step>
+  <Step title="Update days and weather">
+    Edit the `DAYS` array in `src/tripData.js`. Each entry needs an `id`, `shortLabel`, `title`, `weather`, `temperature`, and `caution` level.
+  </Step>
+  <Step title="Replace entities">
+    Edit the relevant `build*()` function in `src/tripModel.js`. For example, to replace families edit `buildFamilies()`. See [Families](/customization/families) and [Routes](/customization/routes) for field-level details.
+  </Step>
+  <Step title="Bump the storage version">
+    Change the suffix in `TRIP_DOCUMENT_STORAGE_KEY` so returning browser sessions load fresh data instead of the cached old document.
+  </Step>
+  <Step title="Update SEEDED_PLAN_REFRESH_IDS">
+    In `src/App.jsx`, add any new entity IDs to `SEEDED_PLAN_REFRESH_IDS` for their collection. Entities in this set are always refreshed from seed data on load, keeping them in sync with your source edits.
+  </Step>
+</Steps>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Families" icon="users" href="/customization/families">
+    Field-by-field guide to configuring family objects and task assignments.
+  </Card>
+  <Card title="Routes" icon="route" href="/customization/routes">
+    How routes are built, how the slot timeline works, and how map animation is driven.
+  </Card>
+</CardGroup>

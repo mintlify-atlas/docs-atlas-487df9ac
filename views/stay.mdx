@@ -1,0 +1,164 @@
+---
+title: "Stay view — basecamp logistics and checkout protocol"
+description: "Covers the Pine Mountain Lake basecamp: gate access, room assignments, parking intel, and checkout protocol. Private credentials are redacted in the demo."
+---
+
+The Stay view centralizes everything the group needs to know about the Pine Mountain Lake basecamp — the shared Groveland-area house that serves as the operational hub for the entire trip. It is not a simple listing page. It surfaces the coordination decisions that need to be made before wheels-up on Thursday: who has the gate access information, which family is in which room, and what the checkout protocol is on Sunday morning.
+
+## Stay items
+
+Five stay records cover the basecamp lifecycle from arrival through departure:
+
+<CardGroup cols={2}>
+  <Card title="Basecamp overview" icon="home">
+    High-level summary of the property and its role as the trip staging point. Covers the Groveland-area location, check-in/check-out windows, and what makes the house work as a multi-family base.
+  </Card>
+  <Card title="Gate and access protocol" icon="lock">
+    Pre-arrival confirmation checklist for community access. In the public demo, specific gate codes, host contact, and vehicle fee details are intentionally redacted — see the note below.
+  </Card>
+  <Card title="Room assignments" icon="bed">
+    The sleeping configuration for the three families: Room 1 → Parkers, Room 2 → Jiangs, Room 3 → Riveras, with a flexible kid overflow space based on bedtime logistics.
+  </Card>
+  <Card title="Beach and parking intel" icon="car">
+    Vehicle and parking guidance for Friday lake access. Consolidated so no family gets stranded in a parking scramble at the beach.
+  </Card>
+  <Card title="Checkout reset" icon="rotate-ccw">
+    Sunday departure checklist. Trash, fridge sweep, final vehicle loading. The plan calls for pre-staging on Saturday night so Sunday morning is not a chaos sprint.
+  </Card>
+</CardGroup>
+
+## Basecamp details
+
+The basecamp is located at Pine Mountain Lake, Groveland, CA 95321.
+
+| Field | Value |
+|---|---|
+| **Check-in** | After 4:00 PM |
+| **Check-out** | Before 11:00 AM |
+| **Location** | Pine Mountain Lake community, Groveland area |
+| **Role** | Shared staging base for all three families, Thu–Sun |
+
+The location serves as the arrival point for Thursday, the recreation hub on Friday, the pre-staging base for Saturday's Yosemite push, and the departure point on Sunday.
+
+## Reference photos
+
+The Inspector Rail and stay item detail cards display reference photos from Unsplash for basecamp exterior and interior. These are representative images — in a live deployment you would replace them with actual property photos from the booking platform.
+
+```js
+// From tripModel.js — basecamp photo references
+photos: [
+  {
+    id: 'public-basecamp-exterior',
+    label: 'Basecamp exterior reference',
+    imageUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb...',
+  },
+  {
+    id: 'public-basecamp-interior',
+    label: 'Basecamp interior reference',
+    imageUrl: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85...',
+  },
+]
+```
+
+## Redacted details in the public demo
+
+<Warning>
+  Several fields in the public demo are intentionally blank or replaced with placeholder text. This is by design — the dashboard is meant to be shared as an open-source template without exposing real private trip details.
+</Warning>
+
+The following fields are redacted in the demo:
+
+| Field | Status |
+|---|---|
+| Gate code / community access instructions | Redacted |
+| Host name and co-host name | Redacted |
+| Wi-Fi network and password | Redacted |
+| Booking confirmation code | Redacted |
+| Vehicle fee amount | Text placeholder only |
+| Exact arrival instructions | Generalized |
+
+If you are using this dashboard for a real trip, fill these fields in `tripData.js` under `TRIP_META.airbnb`. The fields exist in the schema — they are just set to `null` or sanitized strings in the public version.
+
+## Room assignments
+
+Room assignments are stored in the `stay-room-assignments` stay item and linked to all three family entities.
+
+| Room | Assigned family |
+|---|---|
+| Room 1 | Parkers |
+| Room 2 | Jiangs |
+| Room 3 | Riveras |
+| Kid overflow | Flexible — based on bedtime logistics |
+
+<Tip>
+  Stage room assignments before the first family arrives on Thursday. The goal is that no family walks into the house and has to figure out where they're sleeping after a long drive.
+</Tip>
+
+## Checkout protocol
+
+The `stay-checkout-reset` item links to the Sunday Return activity and the `task-cabin-reset` task. The core principle: do the annoying part on Saturday night.
+
+<Steps>
+  <Step title="Pre-pack Saturday night">
+    Get gear, bags, and gear organized before bed so Sunday morning is brunch + load + leave.
+  </Step>
+  <Step title="Assign reset roles">
+    Designate quiet ownership for trash, fridge sweep, towel collection, and any last-minute cleaning.
+  </Step>
+  <Step title="Stagger departures">
+    The three families have different drive times home (LA = 5.5 hrs, SF = 3.5 hrs, Reno = 5 hrs), so a staggered departure window avoids a single parking-lot scramble at checkout.
+  </Step>
+  <Step title="Check out before 11:00 AM">
+    The property requires checkout before 11:00 AM. Pre-staging on Saturday night makes this achievable without a rushed Sunday.
+  </Step>
+</Steps>
+
+## Inspector Rail — stay item detail
+
+Clicking any stay item opens its full record in the **Inspector Rail**.
+
+<AccordionGroup>
+  <Accordion title="Summary">
+    A plain-language description of what this stay item covers. For Gate and access protocol: "Arrival and access details are intentionally redacted in the public version."
+  </Accordion>
+  <Accordion title="Check-in / check-out times">
+    Shown on the Basecamp overview item: Check-in after 4:00 PM, check-out before 11:00 AM.
+  </Accordion>
+  <Accordion title="Reference photos">
+    Exterior and interior reference images for the basecamp. Tapping a photo opens the full-size Unsplash image.
+  </Accordion>
+  <Accordion title="Linked entities">
+    What this stay item is connected to. Basecamp overview links to the `pine-airbnb` location entity. Room assignments link to all three family entities.
+  </Accordion>
+  <Accordion title="Tasks">
+    Tasks tied to this stay item. Gate access links to `task-gate-access`. Room assignments link to `task-room-assignments`. Checkout links to `task-cabin-reset`.
+  </Accordion>
+</AccordionGroup>
+
+## House operations checklist
+
+The `STAY_DETAILS.houseOps` array in `tripData.js` surfaces four pre-departure confirmation items that the dashboard treats as the operating checklist for the house:
+
+1. Confirm gate access and arrival sequence before Thursday departures.
+2. Stage sleeping assignments before first family arrival.
+3. Consolidate beach / lake parking assumptions before Friday.
+4. Pre-pack Yosemite day gear Friday night.
+
+These are surfaced in the stay item summaries and the daily briefing for the relevant days.
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Families view" icon="users" href="/views/families">
+    Room assignments link to family records — the room assignment stay item is connected to all three families.
+  </Card>
+  <Card title="Activities view" icon="flag" href="/views/activities">
+    The checkout reset links to the Sunday Return activity.
+  </Card>
+  <Card title="Expenses view" icon="receipt" href="/views/expenses">
+    The Basecamp booking expense is linked to the stay-basecamp item.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    The stayItem data shape and `ENTITY_PAGE` mapping (`stayItem` → `stay`).
+  </Card>
+</CardGroup>

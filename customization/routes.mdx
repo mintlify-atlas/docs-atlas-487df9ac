@@ -1,0 +1,364 @@
+---
+title: 'Configuring Routes: Slots, Paths & Map Animation'
+description: 'How route objects work in buildRoutes(), how the 4-slot-per-day timeline maps to real times, and how the map animates family markers along polylines.'
+---
+
+Routes are the connective tissue between the timeline and the map. Each route object defines which family is moving, when the animation starts and ends on the timeline, the coordinate path the marker follows, and which itinerary item drives the timing. Understanding routes lets you add new drives, shuttle hops, and return legs that animate correctly on the [map view](/views/map) and [itinerary timeline](/views/itinerary).
+
+## Route object shape
+
+A full inbound route from `buildRoutes()` in `src/tripModel.js`:
+
+```js src/tripModel.js
+{
+  id: 'route-la-north-star',
+  type: 'route',
+  title: 'Parkers inbound route',
+  dayId: 'thu',
+  familyId: 'north-star',
+  tone: 'warning',
+  originCoordinates: { lat: 34.1184, lng: -118.3004 },
+  stopLocationIds: ['north-star-kettleman-lunch', 'north-star-oakdale-break'],
+  destinationLocationId: 'pine-airbnb',
+  simulationStartSlot: 1.75,
+  simulationEndSlot: 2.67,
+  durationSeconds: 5.5 * 60 * 60,
+  simulationMilestones: [
+    { t: 0,     progress: 0    },
+    { t: 0.42,  progress: 0.38 },
+    { t: 0.54,  progress: 0.38 }, // dwell at Kettleman City
+    { t: 0.76,  progress: 0.74 },
+    { t: 0.87,  progress: 0.74 }, // dwell at Oakdale
+    { t: 0.96,  progress: 0.9  },
+    { t: 0.985, progress: 0.9  }, // final approach
+    { t: 1,     progress: 1    },
+  ],
+  path: [
+    { lat: 34.0736, lng: -118.4004 },
+    { lat: 35.9934, lng: -119.9617 }, // Kettleman City
+    { lat: 37.7975, lng: -120.8108 }, // Oakdale
+    { lat: 37.8586, lng: -120.2142 }, // Pine Mountain Lake
+  ],
+  linkedEntityKey: 'itineraryItem:north-star-drive',
+}
+```
+
+### Field reference
+
+<ParamField path="id" type="string" required>
+  Unique slug. Must be added to `SEEDED_PLAN_REFRESH_IDS.routes` in `src/App.jsx` for seed-refresh behavior. Convention: `'route-{origin}-{familyId}'` for inbound drives, `'route-{day}-{destination}-{familyId}'` for shuttles.
+</ParamField>
+
+<ParamField path="type" type="string" required>
+  Always `'route'`.
+</ParamField>
+
+<ParamField path="title" type="string">
+  Human-readable label shown in the detail panel. Example: `'Parkers inbound route'`.
+</ParamField>
+
+<ParamField path="dayId" type="string" required>
+  Day this route is active on. One of `'thu'`, `'fri'`, `'sat'`, `'sun'`. Used to filter routes on the map by day.
+</ParamField>
+
+<ParamField path="familyId" type="string" required>
+  ID of the family this route belongs to. Must match a family `id` in the `families` collection.
+</ParamField>
+
+<ParamField path="tone" type="string">
+  Color tone for the route polyline and animated marker. Matches the family's tone: `'warning'` (Parkers), `'critical'` (Jiangs), `'violet'` (Riveras).
+</ParamField>
+
+<ParamField path="dashed" type="boolean" default="false">
+  Render the map polyline as a dashed line. Used for the Riveras' Friday arrival route to distinguish it from Thursday drives.
+</ParamField>
+
+<ParamField path="originCoordinates" type="object" required>
+  Start coordinates for the path. `synchronizeRoutePaths()` uses this as the first point when rebuilding `path` from `stopLocationIds` and `destinationLocationId`.
+
+  <Expandable title="properties">
+    <ResponseField name="lat" type="number" required>Latitude in decimal degrees.</ResponseField>
+    <ResponseField name="lng" type="number" required>Longitude in decimal degrees.</ResponseField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="stopLocationIds" type="string[]">
+  Ordered array of location IDs for intermediate stops. `synchronizeRoutePaths()` resolves these to coordinates and inserts them between origin and destination when building `path`.
+</ParamField>
+
+<ParamField path="destinationLocationId" type="string">
+  Location ID of the route endpoint. `synchronizeRoutePaths()` looks this up in the `locations` collection to get the terminal coordinate.
+</ParamField>
+
+<ParamField path="simulationStartSlot" type="number" required>
+  Timeline slot where the route animation begins. See [Timeline slot system](#timeline-slot-system) below. Example: `1.75` = Thursday ~10:30 AM.
+</ParamField>
+
+<ParamField path="simulationEndSlot" type="number" required>
+  Timeline slot where the route animation ends. The difference from `simulationStartSlot` determines the animation duration unless `durationSeconds` is also set.
+</ParamField>
+
+<ParamField path="durationSeconds" type="number">
+  Actual driving duration in seconds. When present, `getRouteDurationSlotSpan()` uses this to compute the precise slot span rather than relying on the explicit `simulationStartSlot`/`simulationEndSlot` gap. Example: `5.5 * 60 * 60` (5.5 hours).
+</ParamField>
+
+<ParamField path="simulationMilestones" type="object[]">
+  Optional array of `{ t, progress }` pairs used to model dwell time at stops. `t` is normalized time 0–1 through the simulation window; `progress` is 0–1 along the path. Consecutive entries with the same `progress` create a pause at that waypoint.
+</ParamField>
+
+<ParamField path="path" type="object[]">
+  Array of `{ lat, lng }` waypoints defining the polyline. When `originCoordinates` and `destinationLocationId` are both set, `synchronizeRoutePaths()` rebuilds this automatically from the location coordinates — you generally do not need to set it manually except for long-haul inbound routes where you want custom intermediate waypoints.
+</ParamField>
+
+<ParamField path="linkedEntityKey" type="string">
+  A `"type:id"` entity key linking this route to the itinerary item that drives its timing. When set, `getRouteSimulationWindow()` reads `startSlot` and `span` from the linked item instead of using the route's own `simulationStartSlot`/`simulationEndSlot`.
+</ParamField>
+
+## Timeline slot system
+
+The timeline divides the entire trip into numbered slots. Slots are the unit of time used throughout the itinerary, route animation, and `getSlotLabel()`.
+
+```js src/tripData.js
+// Four slots per day, each spanning 6 hours
+export const TIME_SLOTS = ['00', '06', '12', '18']
+```
+
+<Tabs>
+  <Tab title="Slot index reference">
+    | Slot index | Day | Wall-clock time |
+    |:----------:|:---:|:---------------:|
+    | 0          | Thu | 12:00 AM        |
+    | 1          | Thu | 06:00 AM        |
+    | 2          | Thu | 12:00 PM        |
+    | 3          | Thu | 06:00 PM        |
+    | 4          | Fri | 12:00 AM        |
+    | 5          | Fri | 06:00 AM        |
+    | 6          | Fri | 12:00 PM        |
+    | 7          | Fri | 06:00 PM        |
+    | 8          | Sat | 12:00 AM        |
+    | 9          | Sat | 06:00 AM        |
+    | ...        | ... | ...             |
+  </Tab>
+  <Tab title="Fractional slots">
+    Slots accept fractional values to represent times within a 6-hour window.
+
+    ```js
+    // slot = dayIndex * 4 + slotWithinDay + fraction
+    // fraction = (hour_offset_within_6hr_window) / 6
+
+    // Thursday 10:30 AM:
+    // Thu = day 0, slot 1 (06:00 base), 4.5 hrs into the 6-hr window
+    // => 0 * 4 + 1 + (4.5 / 6) = 1.75
+    simulationStartSlot: 1.75   // => "Thu 10:30 AM"
+
+    // Saturday 06:07 AM:
+    // Sat = day 2, slot 1 (06:00 base), 0.07 hrs in
+    // => 2 * 4 + 1 + (0.07 / 6) = 9.012 ≈ 9.02
+    simulationStartSlot: 9.02   // => "Sat 06:07 AM"
+    ```
+
+    Use `getSlotLabel(slotIndex)` to verify your slot values:
+
+    ```js
+    getSlotLabel(1.75)  // => "Thu 10:30 AM"
+    getSlotLabel(5.33)  // => "Fri 07:58 AM"
+    getSlotLabel(9.02)  // => "Sat 06:07 AM"
+    ```
+  </Tab>
+</Tabs>
+
+<Info>
+`TIMELINE_HOURS_PER_SLOT` is derived from `24 / TIME_SLOTS.length` — currently `6`. If you change `TIME_SLOTS` to more or fewer entries, all slot-based timing calculations update automatically.
+</Info>
+
+## Route helper functions
+
+### getRouteSimulationWindow(doc, route)
+
+Returns the `{ start, end }` slot range for the route's animation window:
+
+```js src/tripModel.js
+export function getRouteSimulationWindow(doc, route) {
+  // Prefer timing from the linked itinerary item
+  if (route.linkedEntityKey) {
+    const { type, id } = parseEntityKey(route.linkedEntityKey)
+    if (type === 'itineraryItem') {
+      const item = doc.itineraryItems.find((i) => i.id === id)
+      if (item && Number.isFinite(item.startSlot)) {
+        const span = getRouteDurationSlotSpan(route, item.span || 1)
+        return { start: item.startSlot, end: item.startSlot + span }
+      }
+    }
+  }
+  // Fall back to the route's own simulationStartSlot / simulationEndSlot
+  const start = route.simulationStartSlot ?? 0
+  const span  = getRouteDurationSlotSpan(route, route.simulationEndSlot - start || 1)
+  return { start, end: start + span }
+}
+```
+
+### getRouteDurationSlotSpan(route, fallbackSpan)
+
+Computes the slot span (duration) of a route:
+
+1. If both `simulationStartSlot` and `simulationEndSlot` are set, returns their difference.
+2. If `durationSeconds` is set, converts to slot units: `durationSeconds / 3600 / TIMELINE_HOURS_PER_SLOT`.
+3. Otherwise returns `fallbackSpan`.
+
+```js
+getRouteDurationSlotSpan({ simulationStartSlot: 1.75, simulationEndSlot: 2.67 })
+// => 0.92  (explicit end minus start)
+
+getRouteDurationSlotSpan({ durationSeconds: 5.5 * 3600 })
+// => 0.9166...  (5.5 hours / 6 hours per slot)
+```
+
+### getItineraryItemEffectiveSpan(doc, item)
+
+Returns the effective duration of an itinerary item, accounting for its linked route. Used by the timeline renderer to size each segment bar:
+
+```js
+// If the item has a routeId, the span comes from the route's durationSeconds
+getItineraryItemEffectiveSpan(doc, { id: 'north-star-drive', routeId: 'route-la-north-star', span: 0.92 })
+// => 0.9166  (from durationSeconds: 5.5 * 3600, overrides the explicit span)
+```
+
+## MAP\_ROUTES vs buildRoutes()
+
+The codebase maintains two parallel route lists with different purposes:
+
+<CardGroup cols={2}>
+  <Card title="MAP_ROUTES in src/tripData.js" icon="map">
+    Static route shapes used directly by the map component for rendering overview polylines. Each entry has a minimal shape: `id`, `familyId`, `focusDay`, `tone`, and a simple `path` array. No timeline integration.
+  </Card>
+  <Card title="buildRoutes() in src/tripModel.js" icon="code">
+    Full route objects embedded in the trip document. These drive animation timing via `simulationStartSlot`/`simulationEndSlot`, link to itinerary items via `linkedEntityKey`, and have `durationSeconds` for precise slot-span calculation.
+  </Card>
+</CardGroup>
+
+When you add a new route for a family's inbound or return drive, you typically need entries in **both** files:
+
+- `MAP_ROUTES` in `src/tripData.js` for the static overview polyline.
+- `buildRoutes()` in `src/tripModel.js` for the animated timeline-driven version.
+
+Short shuttle hops (dinner runs, lunch shuttles, return legs) are usually only in `buildRoutes()` — `MAP_ROUTES` only covers the four major overview paths.
+
+## How routes animate on the map
+
+The CommandMap component:
+
+1. Reads the `routes` array from the trip document.
+2. For each route, calls the Google Directions API with `originCoordinates`, any `stopLocationIds` as waypoints, and the `destinationLocationId` coordinates to obtain a high-fidelity polyline. If the API call fails or no API key is set, it falls back to the static `path` array.
+3. Monitors the timeline cursor position (`doc.ui.timeline.cursorSlot`).
+4. For each route, calls `getRouteSimulationWindow(doc, route)` to get `{ start, end }`.
+5. Computes normalized progress `t = (cursorSlot - start) / (end - start)`, clamped to [0, 1].
+6. If `simulationMilestones` is present, interpolates `progress` from the milestone table using `t` as input. Otherwise uses `t` directly.
+7. Positions the family marker at `progress` along the polyline.
+
+<Tip>
+Set `simulationMilestones` on long routes with planned stops to make the marker pause realistically at each waypoint rather than sliding past at constant speed.
+</Tip>
+
+## Adding a new route
+
+<Steps>
+  <Step title="Define the route in buildRoutes()">
+    Add a route object to the array returned by `buildRoutes()` in `src/tripModel.js`. At minimum, provide `id`, `type`, `familyId`, `dayId`, `originCoordinates`, `destinationLocationId`, `simulationStartSlot`, `simulationEndSlot`, and `linkedEntityKey`.
+
+    ```js src/tripModel.js
+    {
+      id: 'route-sd-blue-ridge',
+      type: 'route',
+      title: 'Chens inbound route',
+      dayId: 'fri',
+      familyId: 'blue-ridge',
+      tone: 'info',
+      originCoordinates: { lat: 32.7157, lng: -117.1611 },
+      stopLocationIds: [],
+      destinationLocationId: 'pine-airbnb',
+      simulationStartSlot: 5.0,    // Friday 06:00 AM
+      simulationEndSlot: 6.17,     // Friday ~01:00 PM  (~7 hr drive at 6 hr/slot)
+      durationSeconds: 7 * 60 * 60,
+      linkedEntityKey: makeEntityKey('itineraryItem', 'blue-ridge-drive'),
+    }
+    ```
+  </Step>
+  <Step title="Create the matching itineraryItem in buildItineraryItems()">
+    The route's `linkedEntityKey` must point to an itinerary item that exists in `buildItineraryItems()`. Set `routeId` on the item to the route's `id`:
+
+    ```js src/tripModel.js
+    {
+      id: 'blue-ridge-drive',
+      type: 'itineraryItem',
+      title: 'Chens drive',
+      rowId: 'travel',
+      dayId: 'fri',
+      startSlot: 5.0,
+      span: 1.17,
+      color: 'info',
+      familyIds: ['blue-ridge'],
+      routeId: 'route-sd-blue-ridge',
+      status: 'Friday Arrival',
+      riskLevel: 'Low',
+      taskIds: [],
+      linkedEntityKeys: [makeEntityKey('family', 'blue-ridge')],
+    }
+    ```
+  </Step>
+  <Step title="Add a static shape to MAP_ROUTES in src/tripData.js">
+    For the overview map polyline, add an entry to `MAP_ROUTES`:
+
+    ```js src/tripData.js
+    {
+      id: 'route-sd-blue-ridge',
+      familyId: 'blue-ridge',
+      focusDay: 'friday',
+      tone: 'info',
+      path: [
+        { lat: 32.7157, lng: -117.1611 },
+        { lat: 37.8586, lng: -120.2142 },
+      ],
+    }
+    ```
+  </Step>
+  <Step title="Register the IDs in SEEDED_PLAN_REFRESH_IDS">
+    In `src/App.jsx`, add the route ID to `SEEDED_PLAN_REFRESH_IDS.routes` and the itinerary item ID to `SEEDED_PLAN_REFRESH_IDS.itineraryItems`:
+
+    ```js src/App.jsx
+    const SEEDED_PLAN_REFRESH_IDS = {
+      routes: new Set([
+        // ...existing IDs...
+        'route-sd-blue-ridge',
+      ]),
+      itineraryItems: new Set([
+        // ...existing IDs...
+        'blue-ridge-drive',
+      ]),
+    }
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+If you add a route ID to `buildRoutes()` but forget to add it to `SEEDED_PLAN_REFRESH_IDS.routes`, the route will appear on first load but will be dropped on subsequent loads if the user has a cached document that pre-dates the new route.
+</Warning>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Families" icon="users" href="/customization/families">
+    Family object fields and how routes are assigned to families.
+  </Card>
+  <Card title="Trip Data Model" icon="sitemap" href="/customization/trip-model">
+    How the slot system, helper functions, and storage keys work across the full document.
+  </Card>
+</CardGroup>
+
+<CardGroup cols={2}>
+  <Card title="Map view" icon="map" href="/views/map">
+    How the CommandMap component renders route polylines and animates family markers.
+  </Card>
+  <Card title="Google Maps setup" icon="key" href="/customization/google-maps">
+    Configure the Google Maps API key used for Directions API polyline fetching.
+  </Card>
+</CardGroup>

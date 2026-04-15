@@ -1,0 +1,181 @@
+---
+title: "Activities view — operation status and risk tracking"
+description: "Shows all four trip activities with status, risk level, weather sensitivity, and backup plans. Watch status flags high-risk operations like Yosemite Day."
+---
+
+The Activities view is the strategic layer of the plan. While the [Itinerary view](/views/itinerary) shows the timing of every movement, the Activities view explains the intent behind each day — what the group is trying to accomplish, what could go wrong, and what the fallback plan is if conditions change. Each activity record is the connective tissue that links itinerary blocks, meals, and tasks to a single named operation.
+
+## Activity roster
+
+<CardGroup cols={2}>
+  <Card title="Transit + settle in" icon="car">
+    **Day:** Thursday · All day  
+    **Status:** Go  
+    **Risk:** Medium  
+    **Weather sensitivity:** Low
+  </Card>
+  <Card title="Pine Mountain Lake Day" icon="waves">
+    **Day:** Friday · All day  
+    **Status:** Go  
+    **Risk:** Low  
+    **Weather sensitivity:** Low
+  </Card>
+  <Card title="Yosemite Day" icon="mountain">
+    **Day:** Saturday · Early start  
+    **Status:** Watch  
+    **Risk:** High  
+    **Weather sensitivity:** High
+  </Card>
+  <Card title="Sunday Return" icon="home">
+    **Day:** Sunday · Checkout  
+    **Status:** Go  
+    **Risk:** Low  
+    **Weather sensitivity:** Low
+  </Card>
+</CardGroup>
+
+## Status values
+
+Activity status maps directly to `STATUS_STYLES` in the dashboard and controls the badge color across all views that surface an activity.
+
+| Status | Color | Meaning |
+|---|---|---|
+| **Go** | Green `#3FB950` | Operation is cleared. Execute as planned. |
+| **Watch** | Amber `#D29922` | Elevated risk. Monitor conditions before committing. |
+
+<Warning>
+  Saturday's Yosemite Day is the only **Watch** activity in the plan. It carries **High** risk and **High** weather sensitivity because the forecast shows showers, the park requires early departure timing, and decision fatigue is a real factor with three families and three kids on a long excursion day. If conditions drift, the backup plan is to trim park dwell time and preserve the return-drive dinner stop.
+</Warning>
+
+## Activity detail
+
+<Tabs>
+  <Tab title="Thu — Transit + settle in">
+    **Description:** Two families move on Thursday. First-night goal is arrival, check-in, kid decompression, and an easy pizza dinner that does not create more logistics churn.
+
+    **Backup plan:** If traffic spikes, shift to minimum-viable check-in and keep the first-night setup light.
+
+    **Linked meals:** Two Guys Pizza Pies (Thu dinner)
+
+    **Linked itinerary items:** Parkers drive, Jiangs drive, Transit + settle in (main ops block)
+
+    **Tasks:** Gate access confirmation, room assignments staged
+
+    **Note:** The main objective is to avoid asking the first family on site to do all the setup work.
+  </Tab>
+  <Tab title="Fri — Pine Mountain Lake Day">
+    **Description:** Keep Friday local. One lunch outing, no evening convoy, and enough slack to absorb the Riveras arriving without scrambling the rest of the trip.
+
+    **Backup plan:** If timing drifts, skip the lunch run and keep the whole day centered on basecamp and the lake area.
+
+    **Linked meals:** Basecamp breakfast, The Grill at Pine Mountain Lake (lunch), Basecamp dinner
+
+    **Linked itinerary items:** Pine Mountain Lake reset day (main ops block)
+
+    **Tasks:** Grocery run, late-arrival coordination for the Riveras
+
+    **Note:** Friday is the reset day, not the ambitious day.
+  </Tab>
+  <Tab title="Sat — Yosemite Day">
+    **Description:** Primary excursion day. Use Big Oak Flat as the actual route anchor, keep lunch packed, and hit a sensible Groveland dinner stop on the way back.
+
+    **Backup plan:** If park conditions drift, trim Yosemite dwell time and preserve the return-drive dinner stop.
+
+    **Linked meals:** Packed Yosemite lunch (Sat), Around The Horn Brewing Company (Sat dinner)
+
+    **Linked itinerary items:** Yosemite day mission (main ops block), all three family Yosemite push segments
+
+    **Tasks:** Pack Yosemite bags, confirm park entry docs, plan the dinner stop
+
+    **Note:** This should feel like one clean outbound drive and one clean return sequence.
+  </Tab>
+  <Tab title="Sun — Sunday Return">
+    **Description:** Pack, cabin reset, brunch, and staggered drive home windows.
+
+    **Backup plan:** Pre-pack Saturday night to reduce the Sunday morning chaos tax.
+
+    **Linked meals:** Basecamp brunch before departure (Sun)
+
+    **Linked itinerary items:** Drive home (main ops block), all three family homebound segments
+
+    **Tasks:** Cabin reset
+
+    **Note:** Sunday should feel boring in the best possible way.
+  </Tab>
+</Tabs>
+
+## Inspector Rail — activity detail
+
+Clicking an activity row opens its full record in the **Inspector Rail**.
+
+The Inspector Rail for an activity shows:
+
+<AccordionGroup>
+  <Accordion title="Status and risk">
+    The status badge (Go or Watch), risk level (Low / Medium / High), and weather sensitivity. These three fields together tell you how much attention the activity needs before and during execution.
+  </Accordion>
+  <Accordion title="Description and backup">
+    The activity's purpose in plain language and the concrete fallback if conditions change. For Yosemite Day: "If park conditions drift, trim Yosemite dwell time and preserve the return-drive dinner stop."
+  </Accordion>
+  <Accordion title="Linked meals">
+    Meal cards showing which meals are attached to this activity. Saturday links to both the packed lunch and the Around The Horn dinner.
+  </Accordion>
+  <Accordion title="Linked itinerary items">
+    The timeline blocks that execute this activity. The Saturday Yosemite activity links to the three family push segments and the main ops Yosemite block.
+  </Accordion>
+  <Accordion title="Tasks">
+    The open tasks that must be resolved before or during the activity. Tasks are toggleable directly from the Inspector Rail.
+  </Accordion>
+</AccordionGroup>
+
+## Understanding Watch status
+
+An activity in **Watch** status is not cancelled or in danger — it means the plan is valid but conditions require active monitoring before you commit to full execution. The Yosemite Day earns Watch for three compounding reasons:
+
+1. **Weather:** Saturday's forecast is "Showers, 62 F, Medium caution." Rain changes what's safe and enjoyable in the park.
+2. **Complexity:** This is the highest-movement day — three families driving an hour each way with kids, packed gear, and a park entry checkpoint.
+3. **Timing dependency:** A late start compounds throughout the day. The backup plan exists precisely to avoid that cascade.
+
+<Tip>
+  The daily briefing for Saturday surfaces all three Watch lookouts: "Departure discipline matters more than itinerary ambition. Late starts compound quickly on Yosemite day."
+</Tip>
+
+## Adding an activity
+
+Activities are defined in `buildActivities()` inside `tripModel.js`. The minimum required fields are:
+
+```js
+{
+  id: 'unique-activity-id',
+  type: 'activity',
+  title: 'Activity name',
+  dayId: 'sat',
+  window: 'Sat / early start',
+  status: 'Watch',         // 'Go' | 'Watch'
+  riskLevel: 'High',       // 'Low' | 'Medium' | 'High'
+  weatherSensitivity: 'High',
+  locationId: 'yosemite',
+  linkedEntityKeys: [],
+  taskIds: [],
+  description: 'What the activity is trying to accomplish.',
+  backup: 'What to do if conditions change.',
+  note: 'Optional planner context.',
+}
+```
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Itinerary view" icon="layout-grid" href="/views/itinerary">
+    Main ops timeline blocks link directly to activity records.
+  </Card>
+  <Card title="Meals view" icon="utensils" href="/views/meals">
+    Meals are linked to the activities they support — Saturday lunch and dinner both belong to Yosemite Day.
+  </Card>
+  <Card title="Map view" icon="map" href="/views/map">
+    The Saturday weather overlay on the map provides the environmental context for the Watch status.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    The full activity data shape and `ENTITY_PAGE` routing.
+  </Card>
+</CardGroup>

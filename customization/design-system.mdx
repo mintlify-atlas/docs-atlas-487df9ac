@@ -1,0 +1,214 @@
+---
+title: "Design system: Palantir-inspired dark dashboard"
+description: "Color palette, typography, spacing, layout, and motion guidelines for the Family Trip Command Center's industrial dark-mode design system."
+---
+
+The Family Trip Command Center uses a Palantir AIP/Foundry-inspired visual language — dark-only, data-dense, and utilitarian. Every visual decision prioritizes information clarity over decoration.
+
+## Aesthetic direction
+
+The UI is modeled on operational command centers: serious, authoritative, and mission-critical. There are no gradients, rounded hero sections, or light-mode variants. Color is rare and always semantic — it signals state, not style.
+
+<CardGroup cols={2}>
+  <Card title="Industrial / utilitarian" icon="gauge">
+    Minimal decoration. Every pixel serves the data. Inspired by Palantir Foundry and AIP dashboards.
+  </Card>
+  <Card title="Dark-only" icon="moon">
+    A single color scheme optimized for large-screen displays and low-ambient-light environments.
+  </Card>
+  <Card title="Data-dense" icon="table">
+    Compact spacing and tabular layouts pack maximum information into each view without scrolling.
+  </Card>
+  <Card title="Semantic color" icon="palette">
+    Color appears only to communicate status — critical, warning, success, or info. Never decorative.
+  </Card>
+</CardGroup>
+
+## Color palette
+
+Colors are defined in `src/index.css` as both Tailwind v4 `@theme` tokens and CSS custom properties.
+
+```css src/index.css
+@theme {
+  --color-background: #0A0C10;
+  --color-surface:    #161B22;
+  --color-muted:      #8B949E;
+  --color-primary:    #C9D1D9;
+  --color-border:     #30363D;
+  --color-critical:   #F85149;
+  --color-warning:    #D29922;
+  --color-success:    #3FB950;
+  --color-info:       #58A6FF;
+}
+```
+
+### Base colors
+
+| Token | Hex | Usage |
+|---|---|---|
+| `--color-background` | `#0A0C10` | Page background — deep charcoal |
+| `--color-surface` | `#161B22` | Cards, panels, and drawers |
+| `--color-primary` | `#C9D1D9` | Primary body text |
+| `--color-muted` | `#8B949E` | Secondary text, labels, placeholders |
+| `--color-border` | `#30363D` | All dividers and panel borders |
+
+### Semantic colors
+
+| Token | Hex | Meaning |
+|---|---|---|
+| `--color-critical` | `#F85149` | Errors, blockers, high-risk states |
+| `--color-warning` | `#D29922` | Caution, pending, watch conditions |
+| `--color-success` | `#3FB950` | Settled, complete, go conditions |
+| `--color-info` | `#58A6FF` | Transit, assigned, neutral information |
+| Violet | `#A371F7` | Accent for special or highlight states |
+
+## Timeline color system
+
+Timeline items and route objects use a `color` field that maps to a pre-composed set of Tailwind classes. The full map is defined in `src/App.jsx`:
+
+```js src/App.jsx
+const TIMELINE_COLORS = {
+  info:     'border-[#58A6FF] bg-[#58A6FF]/10 text-[#C9D1D9]',
+  warning:  'border-[#D29922] bg-[#D29922]/10 text-[#D29922]',
+  success:  'border-[#3FB950] bg-[#3FB950]/10 text-[#3FB950]',
+  critical: 'border-[#F85149] bg-[#F85149]/10 text-[#F85149]',
+  violet:   'border-[#A371F7] bg-[#A371F7]/10 text-[#A371F7]',
+  muted:    'border-[#4B5563] bg-[#4B5563]/10 text-[#8B949E]',
+}
+```
+
+Each value is a combination of border color, a 10% opacity background tint, and text color. Set the `color` field on any `itineraryItem` or route object to one of these keys: `info`, `warning`, `success`, `critical`, `violet`, or `muted`.
+
+<Note>
+  The `muted` key uses `#4B5563` for border and background but `#8B949E` for text — this keeps muted items readable without competing with active status colors.
+</Note>
+
+## Status style system
+
+Status badge pills are styled via `STATUS_STYLES` in `src/App.jsx`. Each key maps a status string to background and text classes:
+
+```js src/App.jsx
+const STATUS_STYLES = {
+  Transit:         'bg-[#58A6FF]/18 text-[#58A6FF]',
+  'Friday Arrival': 'bg-[#D29922]/18 text-[#D29922]',
+  Assigned:        'bg-[#58A6FF]/18 text-[#58A6FF]',
+  Pending:         'bg-[#D29922]/18 text-[#D29922]',
+  Open:            'bg-[#D29922]/18 text-[#D29922]',
+  Settled:         'bg-[#3FB950]/18 text-[#3FB950]',
+  Go:              'bg-[#3FB950]/18 text-[#3FB950]',
+  Watch:           'bg-[#D29922]/18 text-[#D29922]',
+}
+```
+
+| Status | Color | Meaning |
+|---|---|---|
+| `Transit` | Blue | Family is currently en route |
+| `Friday Arrival` | Amber | Arrival expected on Friday |
+| `Assigned` | Blue | Task has an owner |
+| `Pending` | Amber | Awaiting confirmation |
+| `Open` | Amber | Task not yet assigned |
+| `Settled` | Green | Expense or task is resolved |
+| `Go` | Green | Condition is clear to proceed |
+| `Watch` | Amber | Monitor for changes |
+
+## Mission launch themes
+
+Each day of the trip has an accent color applied to the mission-launch overlay and panel highlights. These are defined in `MISSION_LAUNCH_THEME` in `src/App.jsx`:
+
+```js src/App.jsx
+const MISSION_LAUNCH_THEME = {
+  thu: { accent: '#F2CC60', accentStrong: '#FFD76B', ... },  // Amber
+  fri: { accent: '#58A6FF', accentStrong: '#7AB8FF', ... },  // Blue
+  sat: { accent: '#F85149', accentStrong: '#FF7B72', ... },  // Red
+  sun: { accent: '#3FB950', accentStrong: '#56D364', ... },  // Green
+}
+```
+
+| Day | Accent | Meaning |
+|---|---|---|
+| Thursday | `#F2CC60` amber | Arrival and basecamp setup |
+| Friday | `#58A6FF` blue | Settling in and local ops |
+| Saturday | `#F85149` red | High-intensity Yosemite mission |
+| Sunday | `#3FB950` green | Departure and mission close |
+
+## Typography
+
+```css src/index.css
+--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+--font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+```
+
+<AccordionGroup>
+  <Accordion title="Inter — display and body">
+    Inter is used for all prose, headers, and labels at three weights: Bold for display and critical status headers, Regular for operational body text, and Semi-Bold (all-caps) for UI metadata and status tags.
+  </Accordion>
+  <Accordion title="Geist Mono — data and code">
+    Geist Mono with `tabular-nums` is required wherever numbers must align vertically: timestamps, durations, expense totals, and mileage columns. This ensures digits don't shift width across rows.
+  </Accordion>
+  <Accordion title="Scale">
+    The type scale uses a modular system built on a 16px base. Inter is loaded via Google Fonts; Geist Mono via system fallback stack.
+  </Accordion>
+</AccordionGroup>
+
+## Spacing
+
+The base unit is **4px**. The full scale:
+
+| Token | Value |
+|---|---|
+| `2xs` | 2px |
+| `xs` | 4px |
+| `sm` | 8px |
+| `md` | 16px |
+| `lg` | 24px |
+| `xl` | 32px |
+| `2xl` | 48px |
+| `3xl` | 64px |
+
+Layout density is **compact** — the goal is maximum information per viewport, not breathing room.
+
+## Layout
+
+- **Grid:** 12-column system
+- **Viewport:** Full-screen `100vw` — no max-width container
+- **Sidebar:** Fixed icon sidebar, 64px wide, left-anchored
+- **Border radius:** Sharp — `sm: 2px`, `md: 4px` (defined in `--radius-sm` and `--radius-md`)
+
+The sharp radius is a deliberate contrast to consumer-facing UIs. Panels feel like instrument panels, not cards in a marketing site.
+
+## Motion
+
+Animations are provided by Framer Motion and follow a strictly functional policy — transitions exist only to communicate state changes, not for aesthetic effect.
+
+| Category | Duration | Easing |
+|---|---|---|
+| Micro (icon swap, badge update) | 50–100ms | — |
+| Short (panel open/close, toast) | 150–250ms | ease-out on enter, ease-in on exit |
+
+<Tip>
+  Keep any custom animations within these duration bands. Longer transitions make the dashboard feel sluggish during fast operational scrubbing.
+</Tip>
+
+## Customizing colors
+
+The project uses Tailwind CSS v4 with inline arbitrary values rather than a central theme config file. To change a color:
+
+<Steps>
+  <Step title="Update index.css tokens">
+    Edit the `@theme` block in `src/index.css` to change the CSS custom property value. This updates every component that references the token by name (e.g., `bg-background`, `text-primary`).
+  </Step>
+  <Step title="Update inline arbitrary values">
+    Some components in `src/App.jsx` and `src/CommandMap.jsx` use hardcoded hex values in Tailwind arbitrary syntax (e.g., `bg-[#58A6FF]/18`). Search for the hex value and replace it directly in those files.
+  </Step>
+  <Step title="Update TIMELINE_COLORS and STATUS_STYLES">
+    If you change a semantic color, update the corresponding entries in `TIMELINE_COLORS` and `STATUS_STYLES` in `src/App.jsx` to keep status badges and timeline items consistent.
+  </Step>
+</Steps>
+
+<Warning>
+  There is no single Tailwind config file to edit. Color changes require updating both `src/index.css` (for tokens) and the inline Tailwind classes in component files.
+</Warning>
+
+---
+
+**Related pages:** [Google Maps customization](/customization/google-maps) · [Environment variables](/customization/environment) · [Trip model](/customization/trip-model) · [Map view](/views/map)

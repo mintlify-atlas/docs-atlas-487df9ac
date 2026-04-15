@@ -1,0 +1,175 @@
+---
+title: "Itinerary view — timeline grid for your road trip"
+description: "A multi-row timeline grid that plots every driving segment, main operation, and logistics item across four trip days. Click any block to inspect it."
+---
+
+The Itinerary view is the mission-control center of the dashboard. It renders every planned movement — convoy drives, meals, day-level operations, and support logistics — on a shared horizontal timeline that spans Thursday through Sunday. Because all three families share the same grid, you can see arrival staggering, overlap windows, and potential conflicts at a glance without switching screens.
+
+## Timeline structure
+
+The grid is divided into four trip days (Thu 4/09 → Sun 4/12) and three horizontal row tracks. Each row answers a different question about a given moment in the plan.
+
+<CardGroup cols={3}>
+  <Card title="Transit row" icon="car">
+    Per-family driving segments. Each block is color-coded to its family and positioned by `startSlot` and `span`. The Parkers (warning/amber), Jiangs (critical/red), and Riveras (violet) each have their own swim lane within the row.
+  </Card>
+  <Card title="Main Ops row" icon="layout-grid">
+    Day-level mission blocks: Transit + settle in (Thu), Pine Mountain Lake day (Fri), Yosemite day mission (Sat), and Drive home (Sun). These are wider spans that represent the primary operation for the whole group.
+  </Card>
+  <Card title="Support row" icon="wrench">
+    Logistics items that run in parallel: Basecamp check-in (Thu), Groceries and restock (Fri), and Yosemite prep window (Fri/Sat boundary). These are muted-colored and narrower than main ops.
+  </Card>
+</CardGroup>
+
+## Slot system
+
+The timeline uses a slot-based coordinate system rather than pixel offsets, so the grid scales cleanly.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `TIME_SLOTS` | `['00', '06', '12', '18']` | 4 slots per day, one per 6-hour block |
+| `TIMELINE_HOURS_PER_SLOT` | 6 | Hours represented by one slot unit |
+| `startSlot` | e.g. `1.75` | Fractional slot where the segment begins |
+| `span` | e.g. `0.92` | Duration in slot units |
+
+A `startSlot` of `1.75` on Thursday means 10:30 AM (slot 1 = 06:00, plus 0.75 × 6 hours). The visible window renders from 06:00 to 24:00 each day.
+
+```js
+// From tripModel.js — itinerary item example
+{
+  id: 'north-star-drive',
+  rowId: 'travel',
+  dayId: 'thu',
+  startSlot: 1.75,  // Thu 10:30 AM
+  span: 0.92,       // ~5.5 hours
+  color: 'warning', // amber — Parkers
+  familyIds: ['north-star'],
+}
+```
+
+## Color coding
+
+Colors are semantic, not decorative. They communicate which family or risk level owns a given block.
+
+<Tabs>
+  <Tab title="Family colors">
+    | Color token | Hex | Family |
+    |---|---|---|
+    | `warning` | `#D29922` | Parkers (LA) |
+    | `critical` | `#F85149` | Jiangs (SF) |
+    | `violet` | `#A371F7` | Riveras (Reno) |
+    | `muted` | `#4B5563` | Shared / logistics |
+  </Tab>
+  <Tab title="Operation colors">
+    | Color token | Hex | Meaning |
+    |---|---|---|
+    | `info` | `#58A6FF` | Standard ops / assigned |
+    | `success` | `#3FB950` | Go status / complete |
+    | `warning` | `#D29922` | Watch / elevated risk |
+    | `critical` | `#F85149` | High-risk / active transit |
+  </Tab>
+</Tabs>
+
+## Status badges
+
+Each timeline item carries a status badge that reflects its current state.
+
+| Badge | Style | When used |
+|---|---|---|
+| **Transit** | Blue | A family drive is in progress |
+| **Go** | Green | Operation is cleared to execute |
+| **Watch** | Amber | Elevated risk — monitor conditions |
+| **Pending** | Amber | Not yet assigned or confirmed |
+| **Assigned** | Blue | Confirmed, ready to execute |
+
+## Day navigation
+
+The four day buttons at the top of the timeline (**Thu**, **Fri**, **Sat**, **Sun**) jump the timeline cursor to the start of the selected day. This is distinct from the scenario time scrub, which moves the cursor to a specific hour within the current day.
+
+## Scenario controls and time scrub
+
+The **Scenario Mode** panel in the left sidebar lets you move the timeline cursor without playing back in real time. Use it to answer "what does the plan look like at Saturday noon?" without committing to an animation.
+
+<Steps>
+  <Step title="Pick a day">
+    Click one of the four day buttons (Thu / Fri / Sat / Sun) to jump to that day.
+  </Step>
+  <Step title="Pick a time">
+    Click one of the hour presets (06, 09, 12, 15, 18, 21) to set the time within that day. The cursor readout updates to show the resolved label, e.g. `Sat 4/11 09:00 AM`.
+  </Step>
+  <Step title="Watch the map update">
+    Moving the cursor re-evaluates which convoy routes are active on the [Map view](/views/map), which items are "live" in the situation board, and which Inspector Rail detail is shown.
+  </Step>
+</Steps>
+
+## Mission-launch overlay
+
+When the timeline cursor crosses the mission launch threshold (9:00 AM by default) for a given day, the dashboard triggers the **Mission Launch** overlay. This is a cinematic full-screen modal that announces the day's primary operation.
+
+<Info>
+  The overlay appears automatically during route playback and stays on screen for a 3-count countdown (roughly 4.2 seconds) before auto-advancing. You can dismiss it early with **Proceed Now** or cancel the advance with **Abort**.
+</Info>
+
+The overlay surfaces:
+
+- The day's operation code (e.g. "Insertion / Consolidation" on Thursday)
+- Launch time label and ETA derived from linked itinerary items
+- Number of units (families) participating
+- Target location title and mission objective copy
+- A circular progress ring that counts down
+
+Each day uses a distinct accent color: amber for Thursday, blue for Friday, red for Saturday, and green for Sunday.
+
+## Daily briefing modal
+
+The **Daily briefing** button in the situation board opens a full-screen command summary for the current cursor day. It is not time-gated — you can open it at any cursor position.
+
+The briefing contains:
+
+<AccordionGroup>
+  <Accordion title="Command summary">
+    A plain-language paragraph describing the day's strategic objective. For example, Saturday reads: "Saturday is the primary excursion and the highest-complexity day of the trip…"
+  </Accordion>
+  <Accordion title="Lookouts">
+    Three bullet-point watchpoints for the day. Saturday's include: "Departure discipline matters more than itinerary ambition. Late starts compound quickly on Yosemite day."
+  </Accordion>
+  <Accordion title="Activities + meals">
+    All activities and meals attached to the current cursor day, each with their status badge. Clicking any item navigates to that entity and opens it in the Inspector Rail.
+  </Accordion>
+  <Accordion title="Open tasks">
+    Tasks filtered to the current day that are not yet marked done. Up to four are shown.
+  </Accordion>
+</AccordionGroup>
+
+## Inspector Rail
+
+Clicking any timeline segment selects it and populates the **Inspector Rail** on the right side of the screen with its full detail record.
+
+For a travel item like `north-star-drive`, the Inspector Rail shows:
+
+- Linked family (Parkers)
+- Route summary and planned stops (Kettleman City lunch, Oakdale Cheese reset)
+- Linked itinerary entities (drive timeline item, dinner meal)
+- Tasks attached to the item (`task-car-pack`, `task-road-snacks`)
+- A status pill reflecting the current item state
+
+<Note>
+  The Inspector Rail is persistent — it stays open as you navigate between days and scrub the timeline. Only a new selection replaces its content.
+</Note>
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Map view" icon="map" href="/views/map">
+    The timeline cursor drives which convoy routes animate on the map.
+  </Card>
+  <Card title="Activities view" icon="flag" href="/views/activities">
+    Main ops blocks link directly to activity records with status and backup plans.
+  </Card>
+  <Card title="Families view" icon="users" href="/views/families">
+    Transit blocks are per-family — click one to see the family's full detail.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    How itinerary items, routes, and slots are structured in code.
+  </Card>
+</CardGroup>

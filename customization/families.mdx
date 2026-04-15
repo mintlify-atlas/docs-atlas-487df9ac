@@ -1,0 +1,302 @@
+---
+title: 'Configuring Families: Fields, Tasks & Seed Refresh'
+description: 'How to define family objects in buildFamilies(), assign tasks, link entities, and control which families are refreshed from seed data on load.'
+---
+
+Each participating group in the trip is represented by a **family entity** — a plain object built by `buildFamilies()` in `src/tripModel.js`. Family entities drive the Families view checklist, the map origin markers, arrival ETA labels, and the itinerary travel row color coding.
+
+## Family object shape
+
+A complete family object from `buildFamilies()`:
+
+```js src/tripModel.js
+{
+  id: 'north-star',
+  type: 'family',
+  title: 'Parkers',
+  name: 'Parkers',
+  shortOrigin: 'LA',
+  origin: 'Los Angeles',
+  originAddress: '2800 E Observatory Rd, Los Angeles, CA 90027',
+  originCoordinates: { lat: 34.1184, lng: -118.3004 },
+  arrivalDayId: 'thu',
+  eta: 'Thu 4:00 PM',
+  driveTime: '5.5 hrs',
+  headcount: '2 adults, 1 kid',
+  vehicle: 'SUV',
+  vehicleLabel: 'Vehicle 1',
+  responsibility: 'Firewood + snacks',
+  readiness: 82,
+  status: 'Transit',
+  routeSummary: 'Plan lunch in Kettleman City and a final light break in Oakdale before the last mountain leg into Pine Mountain Lake.',
+  plannedStopIds: ['north-star-kettleman-lunch', 'north-star-oakdale-break'],
+  taskIds: ['task-car-pack', 'task-kid-bag', 'task-road-snacks', 'task-firewood'],
+  linkedEntityKeys: [
+    'itineraryItem:north-star-drive',
+    'meal:thu-dinner',
+    'location:north-star-kettleman-lunch',
+    'location:north-star-oakdale-break',
+  ],
+  note: 'Lead family for Thursday arrival setup and first-night basecamp opening.',
+}
+```
+
+### Field reference
+
+<ParamField path="id" type="string" required>
+  Unique slug for this family. Used as the key in `COLLECTION_BY_TYPE` lookups, route `familyId` references, task `ownerFamilyId` assignments, and `SEEDED_PLAN_REFRESH_IDS`. Example: `'north-star'`.
+</ParamField>
+
+<ParamField path="type" type="string" required>
+  Always `'family'`. Required for generic entity helpers like `getEntityById` and `isEntityOnPage`.
+</ParamField>
+
+<ParamField path="title" type="string" required>
+  Display name shown in panel headings and the Families view header. Example: `'Parkers'`.
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  Same as `title` in practice. `getEntityTitle()` checks `title` first, then `name`, so both should match.
+</ParamField>
+
+<ParamField path="shortOrigin" type="string" required>
+  Two-character origin abbreviation shown on map markers and compact list views. Example: `'LA'`, `'SF'`, `'RN'`.
+</ParamField>
+
+<ParamField path="origin" type="string" required>
+  Full city name displayed in the detail panel. Example: `'Los Angeles'`.
+</ParamField>
+
+<ParamField path="originAddress" type="string" required>
+  Full street address used as the starting waypoint when Google Directions API fetches the route polyline. Example: `'2800 E Observatory Rd, Los Angeles, CA 90027'`.
+</ParamField>
+
+<ParamField path="originCoordinates" type="object" required>
+  `{ lat, lng }` object used for the map origin marker and as the route start point fallback when the Directions API is unavailable.
+
+  <Expandable title="properties">
+    <ResponseField name="lat" type="number" required>Latitude in decimal degrees.</ResponseField>
+    <ResponseField name="lng" type="number" required>Longitude in decimal degrees.</ResponseField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="arrivalDayId" type="string" required>
+  Day ID from the `DAYS` array when this family arrives at basecamp. One of `'thu'`, `'fri'`, `'sat'`, `'sun'`. Controls which day the arrival itinerary item is placed on.
+</ParamField>
+
+<ParamField path="eta" type="string" required>
+  Human-readable ETA label shown in the Families view. Example: `'Thu 4:00 PM'`.
+</ParamField>
+
+<ParamField path="driveTime" type="string" required>
+  Human-readable total drive time. Example: `'5.5 hrs'`.
+</ParamField>
+
+<ParamField path="headcount" type="string" required>
+  Plain-English group size. Example: `'2 adults, 1 kid'`.
+</ParamField>
+
+<ParamField path="vehicle" type="string" required>
+  Vehicle class. Example: `'SUV'`, `'Sedan'`.
+</ParamField>
+
+<ParamField path="vehicleLabel" type="string" required>
+  Short vehicle identifier shown in compact views. Example: `'Vehicle 1'`.
+</ParamField>
+
+<ParamField path="responsibility" type="string" required>
+  What this family is bringing or responsible for. Displayed prominently in the Families panel. Example: `'Firewood + snacks'`.
+</ParamField>
+
+<ParamField path="readiness" type="number" required>
+  Integer 0–100 readiness score. Drives the progress bar in the Families view.
+</ParamField>
+
+<ParamField path="status" type="string" required>
+  Current status label. Examples: `'Transit'`, `'Friday Arrival'`, `'Home'`. Shown as a badge in the Families panel.
+</ParamField>
+
+<ParamField path="routeSummary" type="string" required>
+  One- to two-sentence plain-English description of this family's route and planned stops. Shown in the detail panel under the family card.
+</ParamField>
+
+<ParamField path="plannedStopIds" type="string[]">
+  Array of location IDs for en-route stops. The Families view displays these as waypoints. Must match IDs in the `locations` collection.
+</ParamField>
+
+<ParamField path="taskIds" type="string[]" required>
+  Array of task IDs assigned to this family. These tasks appear in the Families view checklist and link the family to the task detail panel. Must match IDs in the `tasks` collection built by `buildTasks()`.
+</ParamField>
+
+<ParamField path="linkedEntityKeys" type="string[]">
+  Array of `"type:id"` strings linking this family to related entities in other collections. Used by the detail panel to surface related itinerary items, meals, and locations. Build keys with `makeEntityKey(type, id)`.
+</ParamField>
+
+<ParamField path="note" type="string">
+  Internal note shown in the detail panel. Optional — leave as an empty string if not needed.
+</ParamField>
+
+## The three demo families
+
+<AccordionGroup>
+  <Accordion title="north-star — Parkers (Los Angeles, Thu arrival)" defaultOpen>
+    **Origin:** 2800 E Observatory Rd, Los Angeles, CA — approximately 5.5 hours from Pine Mountain Lake.
+
+    **Responsibility:** Firewood + snacks. Lead family for Thursday arrival, basecamp opening, and first-night setup.
+
+    **Planned stops:** Bravo Farms in Kettleman City (lunch) and Oakdale Cheese & Specialties (final reset before the mountain leg).
+
+    **Tasks:** car pack, kid activity bag, road snacks, firewood pickup.
+
+    **Readiness:** 82.
+  </Accordion>
+
+  <Accordion title="silver-peak — Jiangs (San Francisco, Thu arrival)">
+    **Origin:** 1 Ferry Building, San Francisco, CA — approximately 3.5 hours from Pine Mountain Lake.
+
+    **Responsibility:** Coolers + breakfast fruit. Highest readiness posture; good candidate for floating support tasks.
+
+    **Planned stops:** Oakdale Cheese & Specialties only (short Bay Area drive needs just one reset).
+
+    **Tasks:** lake gear, breakfast fruit, backup shoes for kid, portable charger.
+
+    **Readiness:** 88.
+  </Accordion>
+
+  <Accordion title="desert-bloom — Riveras (Reno, Fri arrival)">
+    **Origin:** 10 N Virginia St, Reno, NV — approximately 5 hours from Pine Mountain Lake.
+
+    **Responsibility:** Grill kit + Saturday lunch. The Friday arrival handoff is the main coordination wrinkle for the trip.
+
+    **Planned stops:** None — direct drive from Reno.
+
+    **Tasks:** Friday arrival window confirmation, Saturday dinner stop check, Yosemite daypacks, park entry docs.
+
+    **Readiness:** 71.
+  </Accordion>
+</AccordionGroup>
+
+## How to add or replace a family
+
+<Steps>
+  <Step title="Open buildFamilies() in src/tripModel.js">
+    Find the `buildFamilies()` function (line 580). Each object in the returned array is one family.
+  </Step>
+  <Step title="Add your family object">
+    Copy an existing family block and replace all fields. Minimum required fields: `id`, `type`, `title`, `name`, `shortOrigin`, `origin`, `originAddress`, `originCoordinates`, `arrivalDayId`, `eta`, `driveTime`, `headcount`, `vehicle`, `vehicleLabel`, `responsibility`, `readiness`, `status`, `routeSummary`, `taskIds`, `linkedEntityKeys`.
+
+    ```js src/tripModel.js
+    {
+      id: 'blue-ridge',
+      type: 'family',
+      title: 'Chens',
+      name: 'Chens',
+      shortOrigin: 'SD',
+      origin: 'San Diego',
+      originAddress: '1600 Pacific Hwy, San Diego, CA 92101',
+      originCoordinates: { lat: 32.7157, lng: -117.1611 },
+      arrivalDayId: 'fri',
+      eta: 'Fri 3:00 PM',
+      driveTime: '7 hrs',
+      headcount: '2 adults, 2 kids',
+      vehicle: 'Minivan',
+      vehicleLabel: 'Vehicle 4',
+      responsibility: 'Board games + sunscreen',
+      readiness: 60,
+      status: 'Friday Arrival',
+      routeSummary: 'Long haul from San Diego with one midpoint break in the Central Valley.',
+      plannedStopIds: [],
+      taskIds: ['task-board-games'],
+      linkedEntityKeys: [
+        makeEntityKey('itineraryItem', 'blue-ridge-drive'),
+      ],
+      note: '',
+    }
+    ```
+  </Step>
+  <Step title="Add matching tasks in buildTasks()">
+    Any IDs listed in `taskIds` must exist in `buildTasks()`. Add a task entry for each ID.
+
+    ```js src/tripModel.js
+    {
+      id: 'task-board-games',
+      type: 'task',
+      title: 'Board games packed',
+      dayId: 'fri',
+      status: 'open',
+      ownerFamilyId: 'blue-ridge',
+      linkedEntityKeys: [makeEntityKey('family', 'blue-ridge')],
+      note: '',
+    }
+    ```
+  </Step>
+  <Step title="Create a matching itinerary item and route">
+    The family will not appear on the itinerary timeline unless you create an `itineraryItem` with `familyIds: ['blue-ridge']` and a `route` with `familyId: 'blue-ridge'`. See [Routes](/customization/routes) for the route object shape.
+  </Step>
+  <Step title="Add a MAP_POINTS entry in src/tripData.js">
+    To show the family's origin on the map, add an entry to `MAP_POINTS`:
+
+    ```js src/tripData.js
+    {
+      id: 'sd-blue-ridge',
+      label: 'Chens',
+      caption: 'San Diego',
+      familyId: 'blue-ridge',
+      focusDay: 'friday',
+      tone: 'info',
+      position: { lat: 32.7157, lng: -117.1611 },
+    }
+    ```
+  </Step>
+  <Step title="Register the new ID in SEEDED_PLAN_REFRESH_IDS">
+    In `src/App.jsx`, add `'blue-ridge'` to `SEEDED_PLAN_REFRESH_IDS.families` so the family always reflects your latest seed data on load.
+  </Step>
+</Steps>
+
+## Family task assignments
+
+The `taskIds` array on a family object is the primary link between a family and its checklist items in the Families view. Tasks are built independently in `buildTasks()` and carry an `ownerFamilyId` field that mirrors the relationship from the task side.
+
+Both links should stay in sync. If you add a task ID to a family's `taskIds`, add the matching `ownerFamilyId` to the task object:
+
+```js src/tripModel.js
+// Family side
+taskIds: ['task-firewood', 'task-road-snacks']
+
+// Task side (in buildTasks)
+{ id: 'task-firewood', ownerFamilyId: 'north-star', ... }
+{ id: 'task-road-snacks', ownerFamilyId: 'north-star', ... }
+```
+
+<Info>
+Tasks without an `ownerFamilyId` (e.g., `task-gate-access`, `task-grocery-run`) are shared tasks — they appear on the itinerary and in the detail panel but are not pinned to a specific family checklist.
+</Info>
+
+## SEEDED\_PLAN\_REFRESH\_IDS and families
+
+`SEEDED_PLAN_REFRESH_IDS` in `src/App.jsx` (lines 144–198) is a map of collection names to `Set` objects. On every app load, entities whose IDs appear in the set are replaced with the current seed data, discarding any browser-cached edits.
+
+```js src/App.jsx
+const SEEDED_PLAN_REFRESH_IDS = {
+  families: new Set(['north-star', 'silver-peak', 'desert-bloom']),
+  // ...other collections
+}
+```
+
+All three demo family IDs are in this set. This means:
+
+- Changes you make to a family in the dashboard UI (status, readiness, responsibility) persist across sessions for IDs **not** in the set.
+- IDs **in** the set always reset to the current `buildFamilies()` output on reload.
+
+When you add a new family, add its `id` to `SEEDED_PLAN_REFRESH_IDS.families` if you want dashboard UI edits to be overwritten by seed data on load — for example, during active development. Remove it from the set if you want users' edits to persist.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Routes" icon="route" href="/customization/routes">
+    How to define the route objects that animate each family's drive on the map.
+  </Card>
+  <Card title="Trip Data Model" icon="sitemap" href="/customization/trip-model">
+    Full document structure, entity keys, storage keys, and helper functions.
+  </Card>
+</CardGroup>

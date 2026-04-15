@@ -1,0 +1,67 @@
+{
+  "projectType": "frontend",
+  "projectName": "Family Trip Command Center",
+  "projectDescription": "A Palantir-inspired dark command-center dashboard for coordinating multi-family road trips, featuring interactive maps, route simulation, timeline playback, and logistics tracking.",
+  "theme": "aspen",
+  "primaryColor": "#58A6FF",
+  "lightColor": null,
+  "darkColor": "#0A0C10",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Overview",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "configuration"]
+          },
+          {
+            "group": "Dashboard Views",
+            "pages": ["views/itinerary", "views/map", "views/families", "views/meals", "views/activities", "views/expenses", "views/stay"]
+          }
+        ]
+      },
+      {
+        "tab": "Customization",
+        "groups": [
+          {
+            "group": "Trip Data",
+            "pages": ["customization/trip-model", "customization/families", "customization/routes"]
+          },
+          {
+            "group": "Design & Config",
+            "pages": ["customization/design-system", "customization/google-maps", "customization/environment"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-family convoy tracking with per-family arrival windows and route simulation",
+    "Interactive Google Maps integration with animated route playback and dark map styling",
+    "Day-by-day timeline scrubber with mission-launch overlays and daily briefings",
+    "Six dashboard views: Itinerary, Map, Families, Meals, Activities, Expenses, Stay",
+    "Persistent browser-local state with family profile selection and live autosave",
+    "Weather integration for trip days with Yosemite and basecamp forecasts",
+    "Expense tracking with equal/manual/individual split modes per family",
+    "Task checklists assigned per family with status tracking"
+  ],
+  "publicApiSurface": [
+    "getEntityById(doc, type, id)",
+    "getEntityBySelection(doc, selection)",
+    "getEntityTitle(entity)",
+    "getCollection(doc, type)",
+    "makeEntityKey(type, id)",
+    "parseEntityKey(key)",
+    "getDayMeta(dayId)",
+    "getSlotLabel(slotIndex)",
+    "getRouteSimulationWindow(doc, route)",
+    "getRouteDurationSlotSpan(route, fallbackSpan)",
+    "getItineraryItemEffectiveSpan(doc, item)",
+    "isEntityOnPage(entity, pageId)",
+    "TRIP_DOCUMENT_STORAGE_KEY",
+    "VIEWER_PROFILE_STORAGE_KEY",
+    "COLLECTION_BY_TYPE",
+    "ENTITY_PAGE"
+  ]
+}

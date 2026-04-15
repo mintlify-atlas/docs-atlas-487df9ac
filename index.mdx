@@ -1,97 +1,79 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Family Trip Command Center: Palantir-style trip planning"
+description: "A Palantir-inspired dark dashboard for multi-family road trips. Track convoy arrivals, animate driving routes, manage meals, and coordinate logistics across four trip days."
 ---
 
-## Setting up
+The Family Trip Command Center turns a multi-family road trip into a structured operation. Built with React 19 and styled after Palantir's Foundry dashboards, it gives you convoy tracking, animated route playback on Google Maps, day-by-day timeline scrubbing, and six specialized views for every aspect of your trip — from arrival windows to expense splits.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run the dashboard locally in under five minutes with npm and a Google Maps API key.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Configuration" icon="sliders" href="/configuration">
+    Set environment variables, configure Google Maps, and adjust app behavior.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Dashboard Views" icon="layout-grid" href="/views/itinerary">
+    Explore all dashboard views — Itinerary, Map, Families, Meals, Activities, and Expenses.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Customize Your Trip" icon="pen-to-square" href="/customization/trip-model">
+    Replace the demo trip data with your own families, routes, and itinerary.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What it does
 
-Everything you need to create world-class documentation.
+The dashboard treats a family weekend trip as a live operation. Three families departing from different cities, a shared basecamp, a Yosemite day mission, and all the logistics in between — rendered as a command-center UI with real driving routes, timeline playback, and status tracking.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={3}>
+  <Card title="Convoy tracking" icon="car">
+    Track multiple families with individual arrival windows, risk levels, and route animations.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Live map playback" icon="map">
+    Animated route simulation on a custom-styled dark Google Map with weather overlays.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Mission briefings" icon="flag">
+    Per-day briefings with objectives, lookouts, and a mission-launch overlay at operation start.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Meal logistics" icon="utensils">
+    Manage restaurant bookings, cook-in meals, and packed lunches across all four days.
   </Card>
-</Columns>
+  <Card title="Expense tracking" icon="receipt">
+    Split shared costs equally, manually, or per-family with a per-family burden summary.
+  </Card>
+  <Card title="Family checklists" icon="list-check">
+    Assign tasks to each family — packing, groceries, gear — with status tracking.
+  </Card>
+</CardGroup>
 
-## Need inspiration?
+## Get started
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Clone and install">
+    Clone the repository and install dependencies with npm.
+    ```bash
+    git clone https://github.com/andrewjiang/palantir-for-family-trips.git
+    cd palantir-for-family-trips
+    npm install
+    ```
+  </Step>
+  <Step title="Configure your environment">
+    Copy the example environment file and add your Google Maps API key.
+    ```bash
+    cp .env.example .env
+    ```
+    Edit `.env` and set `VITE_GOOGLE_MAPS_API_KEY` to your browser-restricted Maps key.
+  </Step>
+  <Step title="Start the dev server">
+    ```bash
+    npm run dev
+    ```
+    Open `http://127.0.0.1:5173` in your browser. Select your family profile to begin.
+  </Step>
+  <Step title="Explore the dashboard">
+    Use the left-side icon nav to switch between views. Click the timeline to scrub through the trip. Press the play button on the map to watch route animations.
+  </Step>
+</Steps>
+
+<Note>
+  The dashboard runs entirely in your browser. All state is stored in localStorage — no server, no database, no account required.
+</Note>

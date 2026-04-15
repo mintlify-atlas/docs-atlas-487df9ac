@@ -1,0 +1,84 @@
+---
+title: "What is Family Trip Command Center?"
+description: "An overview of Family Trip Command Center — a Palantir-inspired dark dashboard for multi-family road trips built with React 19, Vite, and Google Maps."
+---
+
+Family Trip Command Center is a browser-based dashboard that turns a multi-family road trip into a structured operation. Styled after Palantir's Foundry aesthetic, it treats convoy logistics, arrival windows, meal planning, and shared expenses the same way a mission operations room would — with high information density, a dark command-center interface, and live route simulation on Google Maps.
+
+<Note>
+  The dashboard runs entirely in your browser. All state is stored in localStorage — no server, no database, and no account required.
+</Note>
+
+## Why it exists
+
+Coordinating three families departing from different cities, converging on a shared basecamp, and running a full-day Yosemite mission is already a systems problem. This project takes that seriously — intentionally overbuilt for a small real-life use case. It is a UI experiment, a trip-planning toy, and a mildly absurd attempt to make a family weekend feel like a live operations room.
+
+## The six dashboard views
+
+The left-side icon navigation switches between six specialized views. Each view surfaces a different lens on the same underlying trip document.
+
+<CardGroup cols={3}>
+  <Card title="Itinerary" icon="layout-grid" href="/views/itinerary">
+    Day-by-day timeline with per-family arrival windows, slot-based scheduling, and a daily briefing panel.
+  </Card>
+  <Card title="Map" icon="map">
+    Animated route simulation on a custom dark Google Map with convoy tracking and weather overlays.
+  </Card>
+  <Card title="Families" icon="users" href="/customization/families">
+    Per-family readiness status, task checklists, contact info, and a packing summary.
+  </Card>
+  <Card title="Meals" icon="utensils">
+    Restaurant bookings, cook-in meals, and packed lunches tracked across all trip days.
+  </Card>
+  <Card title="Activities" icon="flag">
+    Activity planning surface for lake days, Yosemite pushes, and other coordinated events.
+  </Card>
+  <Card title="Expenses" icon="receipt">
+    Shared cost tracking with equal, manual, or per-family split modes and a burden summary.
+  </Card>
+</CardGroup>
+
+## Signature UI features
+
+Beyond the six views, the dashboard includes several animated overlays and interactive surfaces:
+
+- **Mission-launch overlay** — A full-screen countdown sequence that plays when the operation begins, setting the tone for the trip.
+- **Daily briefings** — Per-day objective summaries with lookouts, conditions, and a go/watch status for each family.
+- **Route simulation** — Timeline scrubbing and animated playback of driving routes across the full trip duration.
+
+## Tech stack
+
+<CardGroup cols={2}>
+  <Card title="React 19 + Vite" icon="bolt">
+    Fast development server with hot module replacement and a modern React 19 baseline.
+  </Card>
+  <Card title="Google Maps JS API" icon="map-pin" href="/customization/google-maps">
+    Route rendering, convoy markers, and optional custom styled map via a Map ID.
+  </Card>
+  <Card title="Framer Motion" icon="sparkles">
+    Subtle animations throughout — panel transitions, overlay entrances, and route playback.
+  </Card>
+  <Card title="Lucide + Tailwind CSS" icon="palette">
+    Lucide icons for the icon navigation and status indicators. Tailwind CSS v4 for layout and theming.
+  </Card>
+</CardGroup>
+
+## Data model and storage
+
+The trip document is seeded from `src/tripModel.js` and written to localStorage under the key `trip-command-center/v4-public`. A separate viewer profile key (`trip-command-center/viewer/v4-public`) stores which family is currently selected. Changes you make in the UI persist across page reloads but are local to your browser.
+
+The demo trip data is intentionally sanitized — family names are placeholders, the basecamp address is generalized, and private access details have been removed. See [Customize your trip model](/customization/trip-model) to replace it with your own data.
+
+## Where to go next
+
+<CardGroup cols={3}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Clone, install, and open the dashboard in under five minutes.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration">
+    Environment variables, Google Maps setup, and app behavior flags.
+  </Card>
+  <Card title="Customize your trip" icon="pen-to-square" href="/customization/trip-model">
+    Replace the demo data with your own families, routes, and itinerary.
+  </Card>
+</CardGroup>

@@ -1,80 +1,98 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Family Trip Command Center"
+description: "Clone the repo, install dependencies, add a Google Maps API key, and open the command-center dashboard in your browser in under five minutes."
 ---
 
-## Get started in three steps
+Family Trip Command Center is a client-side React app served by Vite. Getting it running locally takes one terminal session and an optional Google Maps API key — you can explore the full UI without a key, but the live map layer requires one.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+- **Node.js 18+** and npm
+- A browser (optimized for desktop and large-screen displays)
+- A Google Maps JavaScript API key (optional — see the note below)
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Note>
+  The dashboard renders all six views without a Maps API key. The Google Maps tile layer and route rendering will not initialize without a valid key, but every other panel — Itinerary, Families, Meals, Activities, Expenses — works fully offline.
+</Note>
 
-### Step 2: Deploy your changes
+## Run the dashboard
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/andrewjiang/palantir-for-family-trips.git
+    cd palantir-for-family-trips
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
+    This installs React 19, Vite, Framer Motion, Lucide React, and the Google Maps JS API loader.
+  </Step>
+  <Step title="Create your environment file">
+    ```bash
+    cp .env.example .env
+    ```
+    Open `.env` in your editor. By default it contains:
+    ```bash .env
+    VITE_GOOGLE_MAPS_API_KEY=your_browser_maps_key_here
+    # Optional custom styled map
+    # VITE_GOOGLE_MAP_ID=your_google_map_id_here
+    ```
+    Replace `your_browser_maps_key_here` with your Google Maps JavaScript API key. If you do not have a key, leave the placeholder — the app still loads.
+  </Step>
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
+    Vite starts a local server, typically at `http://127.0.0.1:5173`. Open that URL in your browser.
+  </Step>
+  <Step title="Select a family profile">
+    On first load, a family profile selection modal appears. Choose one of the three demo families — **North Star**, **Silver Peak**, or **Desert Bloom** — to set your viewer context. The dashboard personalizes certain views (task lists, arrival windows, readiness status) based on the selected profile.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    Your selection is stored in localStorage under the key `trip-command-center/viewer/v4-public` and persists across reloads.
+  </Step>
+  <Step title="Explore the dashboard">
+    Use the left-side icon navigation to switch between views. Click any timeline slot on the Itinerary view to scrub to that moment. Press the play button on the Map view to watch convoy route animations.
+  </Step>
+</Steps>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+## Available npm scripts
 
-### Step 3: Go live
+The three scripts in `package.json` cover local development, production builds, and previewing a build:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+| Script | Command | Description |
+|---|---|---|
+| `dev` | `npm run dev` | Starts the Vite development server with HMR at `http://127.0.0.1:5173`. |
+| `build` | `npm run build` | Compiles and bundles the app to the `dist/` directory for deployment. |
+| `preview` | `npm run preview` | Serves the contents of `dist/` locally to verify the production build. |
+
+<Tip>
+  Run `npm run build && npm run preview` before deploying to catch any build-time issues that don't appear during development.
+</Tip>
+
+## Google Maps billing
+
+<Warning>
+  If you publish this dashboard with your own Google Maps API key, map tile loads and routing requests are billed to your Google Cloud project. The Maps JavaScript API has a monthly free tier, but usage beyond that incurs charges. Restrict your API key to specific HTTP referrers in the Google Cloud Console to prevent unauthorized use.
+</Warning>
+
+For full Maps configuration options — including Map IDs for custom styled maps — see the [Google Maps configuration guide](/customization/google-maps).
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Configuration" icon="sliders" href="/configuration">
+    Document all environment variables, storage keys, and the publish config flags.
+  </Card>
+  <Card title="Customize your trip" icon="pen-to-square" href="/customization/trip-model">
+    Replace the demo families, routes, and itinerary with your own trip data.
+  </Card>
+  <Card title="Dashboard views" icon="layout-grid" href="/views/itinerary">
+    Learn what each of the six views surfaces and how to navigate them.
+  </Card>
+  <Card title="Customize families" icon="users" href="/customization/families">
+    Add or modify families, their home cities, member lists, and color assignments.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

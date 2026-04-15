@@ -1,0 +1,180 @@
+---
+title: "Environment variables and build configuration"
+description: "Reference for all VITE_ environment variables, npm scripts, Vite and PostCSS config, publishConfig.js flags, and static deployment steps for the dashboard."
+---
+
+The Family Trip Command Center is a pure client-side application. There is no backend server, database, or authentication layer. Configuration is handled through a small set of Vite environment variables and a single publish config file.
+
+## Environment variables
+
+All variables are prefixed with `VITE_` so Vite exposes them to browser code via `import.meta.env`. Copy `.env.example` to `.env` to get started:
+
+```bash
+cp .env.example .env
+```
+
+The `.env.example` file contains:
+
+```bash .env.example
+VITE_GOOGLE_MAPS_API_KEY=your_browser_maps_key_here
+# Optional custom styled map
+# VITE_GOOGLE_MAP_ID=your_google_map_id_here
+```
+
+### Variable reference
+
+<ParamField path="VITE_GOOGLE_MAPS_API_KEY" type="string">
+  Browser-restricted Maps JavaScript API key from Google Cloud Console. Enables the interactive dark map and route animation in the Map view. The dashboard runs without this key, but the map layer will not initialize.
+</ParamField>
+
+<ParamField path="VITE_GOOGLE_MAP_ID" type="string">
+  Optional Google Cloud Map ID for a Cloud-hosted custom map style. When omitted, the app uses the inline `DARK_MAP_STYLES` array defined in `src/CommandMap.jsx`. See [Google Maps customization](/customization/google-maps) for details.
+</ParamField>
+
+<ParamField path="VITE_DISABLE_LEGACY_GOOGLE_ROUTING" type="string">
+  Set to `'true'` in development to skip a deprecated Directions API call pattern that produces Google deprecation warnings. Do not set this in production — routes will not be computed if they are absent from the cache.
+
+  ```bash .env
+  VITE_DISABLE_LEGACY_GOOGLE_ROUTING=true
+  ```
+</ParamField>
+
+<Note>
+  Never commit your `.env` file to version control. It is excluded by `.gitignore` by default.
+</Note>
+
+## npm scripts
+
+```bash
+npm run dev      # Start Vite dev server at http://127.0.0.1:5173
+npm run build    # Production build to dist/
+npm run preview  # Preview the production build locally
+```
+
+The dev server starts at `http://127.0.0.1:5173` by default. Hot module replacement is enabled — edits to any source file are reflected instantly without a full reload.
+
+## publishConfig.js
+
+`src/publishConfig.js` provides a central switch for controlling live external data fetching:
+
+```js src/publishConfig.js
+export const PUBLISH_CONFIG = {
+  visibilityMode: 'public',
+  liveExternalData: true,
+}
+
+export function isPublicMode() {
+  return PUBLISH_CONFIG.visibilityMode === 'public'
+}
+
+export function isLiveExternalDataEnabled() {
+  return PUBLISH_CONFIG.liveExternalData !== false
+}
+```
+
+`isLiveExternalDataEnabled()` is checked in `src/CommandMap.jsx` before making external requests (such as real-time weather data). When it returns `false`, the app skips those fetches and uses static or cached data instead.
+
+<AccordionGroup>
+  <Accordion title="When to disable live external data">
+    Set `liveExternalData: false` in `publishConfig.js` when:
+
+    - You are demoing the app offline or in a network-restricted environment
+    - You want to avoid API rate limits during development
+    - You are taking screenshots or recording video and want deterministic data
+  </Accordion>
+  <Accordion title="When to enable live external data">
+    Leave `liveExternalData: true` (the default) for normal usage. With a valid Google Maps API key and an active network connection, weather overlays and route data will be fetched live.
+  </Accordion>
+</AccordionGroup>
+
+## Vite configuration
+
+The app uses `@vitejs/plugin-react` v6 for JSX transform and Fast Refresh:
+
+```js vite.config.js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+```
+
+No custom aliases, proxy targets, or build targets are required. Tailwind CSS v4 is processed via PostCSS:
+
+```js postcss.config.js
+export default {
+  plugins: {
+    '@tailwindcss/postcss': {},
+    autoprefixer: {},
+  },
+}
+```
+
+## Browser-only architecture
+
+This app has no backend. All state is stored in the browser:
+
+<CardGroup cols={2}>
+  <Card title="No server required" icon="server-off">
+    There is no API server, database, or authentication service. The app runs entirely in the browser.
+  </Card>
+  <Card title="localStorage persistence" icon="hard-drive">
+    All trip data is persisted under the key `trip-command-center/v4-public` in the browser's localStorage.
+  </Card>
+  <Card title="Static deployment" icon="cloud-upload">
+    Deploy the `dist/` folder to Vercel, Netlify, GitHub Pages, or any static host. No server-side rendering needed.
+  </Card>
+  <Card title="Desktop-optimized" icon="monitor">
+    The layout is designed for large-screen displays. Mobile viewports are supported but the multi-pane dashboard works best at 1280px or wider.
+  </Card>
+</CardGroup>
+
+<Note>
+  Because all state lives in localStorage, each browser and each device has its own independent copy of the trip data. Sharing state across devices requires exporting and importing the trip JSON manually.
+</Note>
+
+## Static deployment
+
+Build and deploy in two steps:
+
+<Steps>
+  <Step title="Build the production bundle">
+    ```bash
+    npm run build
+    ```
+
+    Vite outputs the compiled app to `dist/`. The folder contains an `index.html` and hashed static assets.
+  </Step>
+  <Step title="Deploy the dist/ folder">
+    Upload the `dist/` folder to your static host of choice:
+
+    <Tabs>
+      <Tab title="Vercel">
+        ```bash
+        npx vercel --prod
+        ```
+        Vercel auto-detects Vite projects. Set your environment variables in the Vercel project dashboard under **Settings → Environment Variables**.
+      </Tab>
+      <Tab title="Netlify">
+        Drag and drop the `dist/` folder into the Netlify drop zone at [app.netlify.com](https://app.netlify.com), or connect your repository and set the build command to `npm run build` with the publish directory set to `dist`.
+      </Tab>
+      <Tab title="GitHub Pages">
+        Push the contents of `dist/` to a `gh-pages` branch, or use the `gh-pages` npm package:
+        ```bash
+        npm install -g gh-pages
+        gh-pages -d dist
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Set environment variables on your host">
+    Add `VITE_GOOGLE_MAPS_API_KEY` (and optionally `VITE_GOOGLE_MAP_ID`) as environment variables in your hosting platform's dashboard. Rebuild and redeploy after adding them.
+
+    Remember to restrict your API key to your deployment domain in the Google Cloud Console.
+  </Step>
+</Steps>
+
+---
+
+**Related pages:** [Google Maps integration](/customization/google-maps) · [Design system](/customization/design-system) · [Trip model](/customization/trip-model) · [Quickstart](/quickstart)

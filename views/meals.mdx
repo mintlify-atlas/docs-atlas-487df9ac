@@ -1,0 +1,145 @@
+---
+title: "Meals view — full trip meal plan across four days"
+description: "Lists every meal across the four-day trip by day, type, and owner. Inspect any meal to see location, time, reservation type, and linked itinerary items."
+---
+
+The Meals view is a chronological list of every planned eating event across the trip. It answers the recurring trip coordination question — "what are we doing for food?" — without requiring anyone to dig through a separate notes document or group chat. Each meal record links to a location, a time window, and the itinerary items it depends on, so you can see exactly how a meal fits into the day's movement plan.
+
+## Meal roster
+
+Seven meals cover the full Thu–Sun window:
+
+<Tabs>
+  <Tab title="Thursday">
+    **Dinner — Two Guys Pizza Pies**  
+    Walk-in · 6:00 PM · Groveland, CA
+
+    Simple first-night pizza stop about 15 minutes from basecamp. The plan is a one-hour window around 6:00 PM, then return to basecamp for setup. No reservation required — it's a walk-in.
+  </Tab>
+  <Tab title="Friday">
+    **Breakfast — Basecamp breakfast**  
+    Cook-in · 8:00 AM · Pine Mountain Lake Basecamp
+
+    Keep it easy. Basecamp breakfast before the local lake day starts. The Jiangs are responsible for breakfast fruit.
+
+    ---
+
+    **Lunch — The Grill at Pine Mountain Lake**  
+    Local outing · 1:15 PM · Pine Mountain Lake Country Club
+
+    The one planned movement of Friday. A short drive to the on-property restaurant keeps the day local without adding an evening convoy. Friday lunch remains flexible — no advance reservation.
+
+    ---
+
+    **Dinner — Basecamp dinner**  
+    Cook-in · 6:30 PM · Pine Mountain Lake Basecamp
+
+    Cook-in so Friday evening is drive-free. The Riveras arrive Friday afternoon, so a basecamp dinner lets them settle in rather than immediately getting back in a car.
+  </Tab>
+  <Tab title="Saturday">
+    **Lunch — Packed Yosemite lunch**  
+    Pack-out · 12:30 PM · Yosemite National Park
+
+    Portable packed lunch so the park day stays flexible. Avoiding a restaurant inside the park prevents a timing bottleneck and lets the group move at their own pace.
+
+    ---
+
+    **Dinner — Around The Horn Brewing Company**  
+    Walk-in · 5:55 PM · Groveland, CA
+
+    Return-drive dinner stop on Highway 120. Best option on the way back from Yosemite — right on the route before the final short leg to Pine Mountain Lake.
+  </Tab>
+  <Tab title="Sunday">
+    **Brunch — Basecamp brunch before departure**  
+    Cook-in · 9:00 AM · Pine Mountain Lake Basecamp
+
+    Cook brunch before checkout. Sunday departure should feel relaxed — no convoy required.
+  </Tab>
+</Tabs>
+
+## Meal types
+
+| Type | Label | Description |
+|---|---|---|
+| Walk-in | `Walk-in` | Restaurant with no advance reservation required |
+| Cook-in | `Cook-in` | Prepared at basecamp using shared groceries |
+| Pack-out | `Pack-out` | Packed at basecamp and consumed in the field (Yosemite) |
+| Local outing | `Local outing` | Short drive to a nearby venue, same-day flexible |
+
+## Status badges
+
+Both status values used for meals match the dashboard's shared `STATUS_STYLES`:
+
+| Status | Style | Meaning |
+|---|---|---|
+| **Assigned** | Blue | Meal is confirmed and planned |
+| **Pending** | Amber | Meal plan exists but details are unresolved |
+
+All seven meals in the demo plan are **Assigned**, meaning the "what and when" question is settled. If you add a new meal without a confirmed venue, set it to **Pending** so it shows up as an open loop in the daily briefing.
+
+## Inspector Rail — meal detail
+
+Clicking any meal row opens the **Inspector Rail** on the right with the full meal record.
+
+The Inspector Rail for a meal shows:
+
+<AccordionGroup>
+  <Accordion title="Location">
+    The linked venue with its address, a reference photo, and a Maps link. For Two Guys Pizza Pies: `18955 Ferretti Rd, Groveland, CA 95321`. For basecamp meals, the location is `Pine Mountain Lake Basecamp`.
+  </Accordion>
+  <Accordion title="Time label and reservation type">
+    The planned time window (e.g. "6:00 PM") and the reservation type (Walk-in, Cook-in, or Pack-out). For the Friday lunch, the reservation note reads: "Friday lunch remains flexible."
+  </Accordion>
+  <Accordion title="Linked itinerary items">
+    The itinerary blocks this meal is tied to. Thursday dinner links to `thu-dinner-ops` (the "Transit + settle in" main ops block). Saturday dinner links to the Yosemite day operation and the return-drive dinner transit segments for all three families.
+  </Accordion>
+  <Accordion title="Tasks">
+    Tasks that must be completed for this meal to go smoothly. For the Friday breakfast, `task-breakfast-fruit` (Jiangs checklist item) is listed. For the Saturday packed lunch, `task-pack-yosemite-bags` appears.
+  </Accordion>
+  <Accordion title="Notes">
+    The planner note attached to the meal. For the Saturday packed lunch: "Keep lunch portable so the park day stays flexible and the return dinner stop can happen closer to Groveland."
+  </Accordion>
+</AccordionGroup>
+
+## Adding a meal
+
+To add a custom meal, edit the `meals` array in `tripModel.js` inside the `buildMeals()` function. Each meal requires:
+
+```js
+{
+  id: 'unique-meal-id',
+  type: 'meal',
+  title: 'Venue or description',
+  dayId: 'fri',          // 'thu' | 'fri' | 'sat' | 'sun'
+  startSlot: 6.5,        // slot position on the timeline
+  status: 'Assigned',    // 'Assigned' | 'Pending'
+  owner: 'Shared',       // 'Shared' | 'Walk-in' | family name
+  reservationType: 'Cook-in',
+  timeLabel: '9:30 AM',
+  locationId: 'pine-airbnb',
+  linkedEntityKeys: [],
+  taskIds: [],
+  note: 'Optional planner note.',
+}
+```
+
+<Tip>
+  Set `startSlot` to match the meal's time within the day. Slot 4.0 = Friday midnight (start of Friday), so 8:00 AM Friday = slot `4 + (8/6) = 5.33`. Use `getSlotLabel()` from `tripModel.js` to verify your slot resolves to the right time.
+</Tip>
+
+## Cross-references
+
+<CardGroup cols={2}>
+  <Card title="Activities view" icon="flag" href="/views/activities">
+    Meals are linked to activities — the Saturday park day owns both the packed lunch and the return dinner.
+  </Card>
+  <Card title="Itinerary view" icon="layout-grid" href="/views/itinerary">
+    Meal times are reflected as convoy shuttle segments in the Transit row.
+  </Card>
+  <Card title="Stay view" icon="home" href="/views/stay">
+    Cook-in meals depend on basecamp logistics — groceries and kitchen setup.
+  </Card>
+  <Card title="Trip model" icon="code" href="/customization/trip-model">
+    The full meal data shape and `ENTITY_PAGE` mapping.
+  </Card>
+</CardGroup>
